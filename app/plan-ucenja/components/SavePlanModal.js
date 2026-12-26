@@ -1,7 +1,8 @@
 // app/plan/components/SavePlanModal.js
 'use client'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { useDijalog } from '../lib/useDijalog'
 
 /**
  * Modal koji se prikazuje kad neprijavljeni korisnik klikne "Koristi ovaj plan".
@@ -19,6 +20,8 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
   const [error,    setError]    = useState(null)
 
   const isPro = planType === 'pro'
+  const id = useId()
+  const dijalog = useDijalog(onClose)
 
   const handleGoogle = async () => {
     setLoading(true); setError(null)
@@ -71,10 +74,11 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
     width: '100%', padding: '11px 14px', borderRadius: 12,
     border: '1px solid rgba(255,255,255,.09)',
     background: 'rgba(255,255,255,.04)',
-    color: 'var(--text)', fontSize: 13,
-    fontFamily: 'var(--fb)', outline: 'none',
+    color: 'var(--text)', fontSize: 16,
+    fontFamily: 'var(--fb)',
     transition: 'border-color .15s', boxSizing: 'border-box',
   }
+  const labelStyle = { fontSize: 12, fontWeight: 700, color: 'var(--muted)', marginBottom: -4 }
 
   return (
     /* Backdrop */
@@ -90,14 +94,14 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
         animation: 'fadeIn .2s ease',
       }}
     >
-      <div style={{
-        width: '100%', maxWidth: 420,
+      <div ref={dijalog} role="dialog" aria-modal="true" aria-labelledby={`${id}-naslov`} tabIndex={-1} style={{
+        position: 'relative', outline: 'none',
+        width: '100%', maxWidth: 420, maxHeight: '100%', overflowY: 'auto',
         background: 'linear-gradient(160deg, rgba(255,255,255,.05), rgba(255,255,255,.015))',
         border: '1px solid rgba(255,255,255,.1)',
         borderRadius: 28,
         boxShadow: '0 40px 100px rgba(0,0,0,.5)',
         backdropFilter: 'blur(24px)',
-        overflow: 'hidden',
         animation: 'up .3s cubic-bezier(.16,1,.3,1)',
       }}>
         {/* Top accent bar */}
@@ -122,9 +126,9 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
               {isPro ? '✨ PRO plan' : '⭐ Besplatni plan'}
             </div>
 
-            <div style={{ fontFamily: 'var(--fh)', fontSize: 24, fontWeight: 900, letterSpacing: '-.025em', marginBottom: 8, lineHeight: 1.1 }}>
+            <h2 id={`${id}-naslov`} style={{ fontFamily: 'var(--fh)', fontSize: 24, fontWeight: 900, letterSpacing: '-.025em', margin: '0 0 8px', lineHeight: 1.1 }}>
               Spremi plan učenja
-            </div>
+            </h2>
             <div style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.65 }}>
               Prijavi se da spremiš plan. Spremanje zahtijeva Standard ili Pro plan.
             </div>
@@ -149,6 +153,14 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
             ))}
           </div>
 
+          {error && (
+            <div role="alert" style={{
+              marginBottom: 10, padding: '9px 12px', borderRadius: 10,
+              background: 'rgba(248,113,113,.08)', border: '1px solid rgba(248,113,113,.18)',
+              fontSize: 12, color: '#f87171', lineHeight: 1.5,
+            }}>{error}</div>
+          )}
+
           {/* ── Choice view ── */}
           {mode === 'choice' && (
             <>
@@ -166,7 +178,7 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
                   transition: 'all .15s',
                 }}
               >
-                <svg width="16" height="16" viewBox="0 0 48 48">
+                <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true">
                   <path fill="#FFC107" d="M43.6 20H24v8h11.3C33.6 32.6 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l6-6C34.5 6.2 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-4z"/>
                   <path fill="#FF3D00" d="M6.3 14.7l7 5.1C15.1 16.1 19.2 13 24 13c3 0 5.8 1.1 7.9 3l6-6C34.5 6.2 29.5 4 24 4 16.3 4 9.7 8.5 6.3 14.7z"/>
                   <path fill="#4CAF50" d="M24 44c5.2 0 10-1.9 13.7-5l-6.3-5.4C29.5 35.3 26.9 36 24 36c-5.2 0-9.6-3.4-11.2-8l-6.9 5.3C9.5 39.4 16.3 44 24 44z"/>
@@ -201,7 +213,7 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
                 borderRadius: 12, marginBottom: 14,
               }}>
                 {[['register','Novi račun'], ['login','Imam račun']].map(([m, lbl]) => (
-                  <button key={m} onClick={() => { setAuthMode(m); setError(null) }}
+                  <button key={m} type="button" aria-pressed={authMode === m} onClick={() => { setAuthMode(m); setError(null) }}
                     style={{
                       flex: 1, padding: '8px', borderRadius: 9, border: 'none',
                       fontFamily: 'var(--fb)', fontSize: 12, fontWeight: 700, cursor: 'pointer',
@@ -215,18 +227,23 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
                 {authMode === 'register' && (
-                  <input type="text" placeholder="Ime" value={name}
+                  <label htmlFor={`${id}-ime`} style={labelStyle}>Ime</label>
+                  )}
+                {authMode === 'register' && (
+                  <input id={`${id}-ime`} type="text" autoComplete="given-name" value={name}
                     onChange={e => setName(e.target.value)} style={inputStyle}
                     onFocus={e => e.target.style.borderColor = 'rgba(75,123,255,.5)'}
                     onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,.09)'}
                   />
                 )}
-                <input type="email" placeholder="Email" value={email}
+                <label htmlFor={`${id}-email`} style={labelStyle}>Email</label>
+                <input id={`${id}-email`} type="email" autoComplete="email" value={email}
                   onChange={e => setEmail(e.target.value)} style={inputStyle}
                   onFocus={e => e.target.style.borderColor = 'rgba(75,123,255,.5)'}
                   onBlur={e => e.target.style.borderColor = 'rgba(255,255,255,.09)'}
                 />
-                <input type="password" placeholder="Lozinka" value={password}
+                <label htmlFor={`${id}-lozinka`} style={labelStyle}>Lozinka</label>
+                <input id={`${id}-lozinka`} type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} value={password}
                   onChange={e => setPassword(e.target.value)}
                   onKeyDown={e => e.key === 'Enter' && handleEmail()}
                   style={inputStyle}
@@ -235,13 +252,6 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
                 />
               </div>
 
-              {error && (
-                <div style={{
-                  marginBottom: 10, padding: '9px 12px', borderRadius: 10,
-                  background: 'rgba(248,113,113,.08)', border: '1px solid rgba(248,113,113,.18)',
-                  fontSize: 12, color: '#f87171', lineHeight: 1.5,
-                }}>{error}</div>
-              )}
 
               <button onClick={handleEmail} disabled={loading} style={{
                 width: '100%', padding: '13px', borderRadius: 14, border: 'none',
@@ -271,9 +281,10 @@ export default function SavePlanModal({ onSuccess, onClose, planType = 'free', p
           {/* Close */}
           <button
             onClick={onClose}
+            aria-label="Zatvori"
             style={{
-              position: 'absolute', top: 18, right: 18,
-              width: 30, height: 30, borderRadius: 8,
+              position: 'absolute', top: 12, right: 12,
+              width: 44, height: 44, borderRadius: 8,
               border: '1px solid rgba(255,255,255,.08)',
               background: 'rgba(255,255,255,.04)',
               color: 'var(--muted)', fontSize: 14, fontWeight: 700,
