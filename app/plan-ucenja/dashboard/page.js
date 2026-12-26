@@ -342,7 +342,7 @@ export default function DashboardPage() {
   const nextMilestone = useMemo(() => {
     if (!weeks.length) return null
     const examWeek = weeks.find(w => !w.completed && (w.topic?.toLowerCase().includes('simulacija') || w.topic?.toLowerCase().includes('ispit')))
-    return examWeek || weeks.filter(w => !w.completed).slice(-1)[0]
+    return examWeek || weeks.find(w => !w.completed)
   }, [weeks])
 
   /* ─── Savjet za danas (deterministic) ─────────── */

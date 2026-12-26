@@ -62,3 +62,10 @@ it('heatmapa iza zamućenja je prazna i ne koristi slučajne vrijednosti', async
   expect(new Set(polja.map(p => p.style.background)).size).toBe(1)
   expect(slucajno).not.toHaveBeenCalled()
 })
+
+it('sljedeći milestone bez simulacije je prvi nedovršeni tjedan', async () => {
+  await otvori([tjedan(1, 'Skupovi', true), tjedan(2, 'Potencije'), tjedan(3, 'Vektori')])
+  const milestone = kartica('SLJEDEĆI MILESTONE').textContent
+  expect(milestone).toContain('Potencije')
+  expect(milestone).not.toContain('Vektori')
+})
