@@ -357,10 +357,10 @@ function opisTjedna(dijelovi) {
  * Stane li gradivo svih predmeta u zadane sate prije ispita?
  * `potrebnoSati` je najmanji tjedni broj sati (do 20) uz koji stane, ili null.
  */
-export function izvedivost(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], pro = false) {
+export function izvedivost(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], pro = false, satiPoTemi = undefined) {
   const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
   const poseban = pro ? jeProPosebno : jePonavljanje
-  const nestalo = (sati) => rasporedi(predmeti, weeks, sati, poseban).nestalo
+  const nestalo = (sati) => rasporedi(predmeti, weeks, sati, poseban, satiPoTemi).nestalo
   const visak = nestalo(satiTjedno)
   let potrebnoSati = null
   if (visak.length) for (let sati = satiTjedno + 1; sati <= 20 && !potrebnoSati; sati++) if (!nestalo(sati).length) potrebnoSati = sati
@@ -368,10 +368,10 @@ export function izvedivost(selectedSubjects, satiTjedno, weeks, ispiti = null, o
   return { stane: !visak.length, ukupno, rasporedeno: ukupno - visak.reduce((z, p) => z + p.tema, 0), visak, potrebnoSati }
 }
 
-export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = []) {
+export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], satiPoTemi = undefined) {
   if (!selectedSubjects.length) return []
   const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
-  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jePonavljanje)
+  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jePonavljanje, satiPoTemi)
 
   return raspored.map((dijelovi, index) => {
     const tjedan = index + 1
@@ -400,11 +400,11 @@ export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null
   })
 }
 
-export function buildProPlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = []) {
+export function buildProPlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], satiPoTemi = undefined) {
   if (!selectedSubjects.length) return []
   const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
   const poTezini = [...predmeti].sort((a, b) => b.tezina - a.tezina)
-  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jeProPosebno)
+  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jeProPosebno, satiPoTemi)
 
   return raspored.map((dijelovi, index) => {
     const tjedan = index + 1

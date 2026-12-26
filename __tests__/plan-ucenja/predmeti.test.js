@@ -87,4 +87,11 @@ describe('raspodjela unutar zadanih sati', () => {
     expect(nove(plan)[0].tema).toBe(druga)
     expect(nove(plan).some(t => t.tema.includes(prva))).toBe(false)
   })
+
+  it('učenik može promijeniti procjenu sati po temi', () => {
+    const uz = (h) => izvedivost(predmeti, 8, 26, ispiti, [], false, h)
+    expect(uz(4).rasporedeno).toBeLessThanOrEqual(uz(3).rasporedeno)
+    expect(uz(3).rasporedeno).toBeLessThan(uz(2).rasporedeno)
+    expect(uz(undefined)).toEqual(uz(SATI_PO_TEMI))
+  })
 })

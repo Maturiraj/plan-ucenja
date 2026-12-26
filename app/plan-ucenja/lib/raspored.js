@@ -1,10 +1,11 @@
 // Raspodjela tema po tjednima unutar sati koje je učenik zadao.
 // Čista funkcija: iste ulazne vrijednosti uvijek daju isti raspored.
 
-/** Pretpostavka plana, prikazana i učeniku: toliko sati traži jedna tema. */
+/** Početna pretpostavka: toliko sati traži jedna tema. Učenik je može promijeniti. */
 export const SATI_PO_TEMI = 3
+export const IZBOR_SATI_PO_TEMI = [2, 3, 4]
 
-export const temaTjedno = (sati) => Math.max(1, Math.floor(sati / SATI_PO_TEMI))
+export const temaTjedno = (sati, poTemi = SATI_PO_TEMI) => Math.max(1, Math.floor(sati / poTemi))
 
 // U tjednu ispita ne uvodi se novo gradivo, osim ako je ispit već ovaj tjedan.
 const zadnjiTjedanUcenja = (p) => Math.max(1, p.kraj - 1)
@@ -50,8 +51,8 @@ const poRoku = (moguci) => najveci(moguci, (p) => -zadnjiTjedanUcenja(p) - p.red
  *   `kraj` je tjedan ispita
  * @returns {{raspored: {predmet: object, teme: string[]}[][], nestalo: {id: string, name: string, tema: number}[]}}
  */
-export function rasporedi(predmeti, tjedana, sati, jePoseban = () => false) {
-  const poTjednu = temaTjedno(sati)
+export function rasporedi(predmeti, tjedana, sati, jePoseban = () => false, satiPoTemi = SATI_PO_TEMI) {
+  const poTjednu = temaTjedno(sati, satiPoTemi)
   const prvi = slozi(predmeti, tjedana, poTjednu, jePoseban, uravnotezeno)
   if (!prvi.nestalo.length) return prvi
   const drugi = slozi(predmeti, tjedana, poTjednu, jePoseban, poRoku)

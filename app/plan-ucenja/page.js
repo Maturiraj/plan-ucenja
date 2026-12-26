@@ -16,6 +16,7 @@ import Izvedivost from './components/Izvedivost'
 import { spremiIzbor, ucitajIzbor } from './lib/izbor'
 import { buildFreePlan, buildProPlan, izvedivost } from './lib/planGenerator'
 import { bezRazine, izborIzPlana, planPredmet } from './lib/predmeti'
+import { SATI_PO_TEMI } from './lib/raspored'
 import { predstojeci, rijecTjedan, tjedniIspita, trajanjePlana } from './lib/rokovi'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useSavePlan } from '@/lib/hooks/useSavePlan'
@@ -72,6 +73,7 @@ export default function PlanUcenja() {
   const [currentStep,    setCurrentStep]    = useState(1)
   const [isAnimating,    setIsAnimating]    = useState(false)
   const [izbor,          setIzbor]          = useState([])   // [{ id, razina }]
+  const [satiPoTemi,     setSatiPoTemi]     = useState(SATI_PO_TEMI)
   const [aktivniPlan,    setAktivniPlan]    = useState(null)
   const [odradeno,       setOdradeno]       = useState([])
   const [satiTjedno,     setSatiTjedno]     = useState(10)
@@ -120,6 +122,7 @@ export default function PlanUcenja() {
       if (izborDirnut.current || !spremljeno.length) return
       setIzbor((s) => (s.length ? s : spremljeno))
       if (plan?.hours_per_week) setSatiTjedno(plan.hours_per_week)
+      if (plan?.subjects?.[0]?.satiPoTemi) setSatiPoTemi(plan.subjects[0].satiPoTemi)
     })
     return () => { vrijedi = false }
   }, [authLoading, userId])
@@ -134,17 +137,17 @@ export default function PlanUcenja() {
 
   // Raspored se računa za cijelo razdoblje, a prikazuje se samo početak.
   const freePlan = useMemo(
-    () => buildFreePlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno),
-    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno]
+    () => buildFreePlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi]
   )
   const proPlan = useMemo(
-    () => buildProPlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno),
-    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno]
+    () => buildProPlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi]
   )
   const previewPlan = freePlan.slice(0, Math.min(4, Math.max(1, zaUcenje.length)))
   const stane = useMemo(
-    () => izvedivost(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode === 'pro'),
-    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode]
+    () => izvedivost(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode === 'pro', satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode, satiPoTemi]
   )
   const displayedPlan = (planMode === 'pro' ? proPlan : freePlan).slice(0, 10)
 
@@ -197,6 +200,7 @@ export default function PlanUcenja() {
   /* ─── Draft helpers (OAuth pending restore) ─────── */
   const buildPendingDraft = (type = planMode) => ({
     izbor,
+    satiPoTemi,
     satiTjedno,
     planMode: type,
     tjednaDoMature: tjednaPlana,
@@ -225,6 +229,7 @@ export default function PlanUcenja() {
     const { planId, error } = await savePlan({
       userId: user?.id,
       selectedSubjects,
+      satiPoTemi,
       satiTjedno,
       tjednaDoMature: tjednaPlana,
       planType: type,
@@ -275,6 +280,7 @@ export default function PlanUcenja() {
     if (vracen.length) {
       setIzbor(vracen)
       if (typeof draft.satiTjedno === 'number') setSatiTjedno(draft.satiTjedno)
+      if (typeof draft.satiPoTemi === 'number') setSatiPoTemi(draft.satiPoTemi)
       if (draft.planMode === 'pro' || draft.planMode === 'free') setPlanMode(draft.planMode)
       setCurrentStep(4)
     }
@@ -301,6 +307,7 @@ export default function PlanUcenja() {
       const { error } = await savePlan({
         userId: user.id,
         selectedSubjects: subjects,
+        satiPoTemi: draft?.satiPoTemi ?? satiPoTemi,
         satiTjedno: hours,
         tjednaDoMature: weeksN,
         planType: type,
@@ -550,7 +557,7 @@ export default function PlanUcenja() {
                       })}
                     </div>
 
-                    <Izvedivost rezultat={stane} satiTjedno={satiTjedno} />
+                    <Izvedivost rezultat={stane} satiTjedno={satiTjedno} satiPoTemi={satiPoTemi} onSatiPoTemi={setSatiPoTemi} />
                     <div style={{ height: 16 }} />
 
                     {/* Stats + intensity */}
@@ -813,7 +820,7 @@ export default function PlanUcenja() {
                         </button>
                       </div>
 
-                      <Izvedivost rezultat={stane} satiTjedno={satiTjedno} />
+                      <Izvedivost rezultat={stane} satiTjedno={satiTjedno} satiPoTemi={satiPoTemi} />
 
                       {/* Save error */}
                       {saveError && (
