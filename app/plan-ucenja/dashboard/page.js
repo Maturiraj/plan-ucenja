@@ -12,6 +12,7 @@ import { useDijalog } from '../lib/useDijalog'
 import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
 import { nizDana } from '@/lib/dashboard/niz'
 import ProBlur from '@/components/dashboard/ProBlur'
+import { PLANS } from '@/lib/billing/plans'
 
 /* ─── New layout helpers ───────────────────────────────────── */
 function dayName(dateStr) {
@@ -484,7 +485,7 @@ export default function DashboardPage() {
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Otključaj sve</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 10 }}>Neograničen AI, cijeli Discere i personalizirani plan.</div>
             <button onClick={() => router.push('/pro')} style={{ width: '100%', padding: '8px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#0f1a15', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--fb)' }}>
-              Pro · 9,99 €/mj
+              Pro · {PLANS.pro.priceLabel}
             </button>
           </div>
         )}
