@@ -1,6 +1,7 @@
 'use client'
 import { useMemo, useState, useEffect, useRef } from 'react'
 import { useClientState } from '@/lib/hooks/useClientState'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { usePageTracking } from '@/lib/hooks/usePageTracking'
 import StepIndicator from './components/StepIndicator'
@@ -44,6 +45,13 @@ const DIFFICULTY = {
   1.0:  { label: 'Lakše',     color: '#34d399' },
 }
 const getDiff = (t) => DIFFICULTY[t] || { label: 'Srednje', color: '#fbbf24' }
+
+// Spremanje traži Standard ili PRO (STUDY_PLAN_SAVE); izrada i pregled plana su besplatni.
+const TREBA_STANDARD = {
+  tekst: 'Plan je složen, ali nije spremljen: za spremanje plana treba Standard plan.',
+  href: '/pro?plan=starter&from=plan-ucenja',
+  akcija: 'Pogledaj Standard plan',
+}
 
 export default function PlanUcenja() {
   usePageTracking('plan-ucenja')
@@ -191,7 +199,7 @@ export default function PlanUcenja() {
       return
     }
     if (!canAccess('STUDY_PLAN_SAVE', { isPaid, isPro, user })) {
-      setSaveError('Spremanje plana zahtijeva Standard plan (9,99 €/mj). Nadogradi na /pro?plan=starter&from=plan-save')
+      setSaveError(TREBA_STANDARD)
       return
     }
     const { planId, error } = await savePlan({
@@ -202,7 +210,7 @@ export default function PlanUcenja() {
       planType: type,
     })
     if (error) {
-      setSaveError(error)
+      setSaveError({ tekst: 'Plan nije spremljen. Provjeri vezu i pokušaj ponovno.' })
     } else {
       setSaveSuccess(true)
       setSavedPlanType(type)
@@ -260,7 +268,7 @@ export default function PlanUcenja() {
       setRestoreConsumed(true)
       try { localStorage.removeItem('maturiraj_pending_save') } catch {}
       if (!canAccess('STUDY_PLAN_SAVE', { isPaid, isPro, user })) {
-        setSaveError('Prijavljen si — za spremanje plana treba Standard plan. Otvori /pro?plan=starter&from=plan-save')
+        setSaveError(TREBA_STANDARD)
         return
       }
       // Rebuild subjects from draft ids (selectedSubjects may lag one render)
@@ -279,7 +287,7 @@ export default function PlanUcenja() {
       })
       try { localStorage.removeItem('maturiraj_pending_plan') } catch { /* ignore */ }
       if (error) {
-        setSaveError(error)
+        setSaveError({ tekst: 'Plan nije spremljen. Provjeri vezu i pokušaj ponovno.' })
       } else {
         setSaveSuccess(true)
         setSavedPlanType(type)
@@ -772,12 +780,20 @@ export default function PlanUcenja() {
 
                       {/* Save error */}
                       {saveError && (
-                        <div style={{
-                          marginTop: 12, padding: '10px 14px', borderRadius: 12,
-                          background: 'rgba(248,113,113,.08)', border: '1px solid rgba(248,113,113,.18)',
-                          fontSize: 12, color: '#f87171', lineHeight: 1.5,
+                        <div role="alert" style={{
+                          marginTop: 12, padding: '14px 16px', borderRadius: 12,
+                          background: saveError.href ? 'rgba(75,123,255,.08)' : 'rgba(248,113,113,.08)',
+                          border: `1px solid ${saveError.href ? 'rgba(75,123,255,.25)' : 'rgba(248,113,113,.18)'}`,
+                          fontSize: 14, color: saveError.href ? 'var(--text)' : '#f87171', lineHeight: 1.5,
                         }}>
-                          ⚠️ {saveError}
+                          {saveError.tekst}
+                          {saveError.href && (
+                            <Link href={saveError.href} style={{
+                              display: 'block', marginTop: 12, padding: '13px 18px', borderRadius: 12, textAlign: 'center',
+                              background: 'linear-gradient(135deg, var(--blue), var(--violet))', color: '#fff',
+                              fontSize: 14, fontWeight: 700, textDecoration: 'none',
+                            }}>{saveError.akcija}</Link>
+                          )}
                         </div>
                       )}
                     </div>

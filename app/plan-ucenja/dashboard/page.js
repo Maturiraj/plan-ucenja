@@ -8,6 +8,7 @@ import AdaptiveToastContainer from './components/AdaptiveToast'
 import { analyzeplan, applyAdaptiveChanges } from '@/lib/hooks/useAdaptivePlan'
 import { isoDatum, prviIspit } from '../lib/rokovi'
 import { kalendarPlana } from '../lib/kalendar'
+import { useDijalog } from '../lib/useDijalog'
 import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
 import ProBlur from '@/components/dashboard/ProBlur'
 
@@ -81,6 +82,7 @@ export default function DashboardPage() {
   const [togglingId,  setTogglingId]  = useState(null)
   const [toasts,      setToasts]      = useState([])
   const [showResetModal, setShowResetModal] = useState(false)
+  const resetDijalog = useDijalog(() => setShowResetModal(false), showResetModal)
   const addToast = useCallback((message, level = 'info', changes = []) => {
     const id = Date.now()
     setToasts(prev => [...prev, { id, message, level, changes }])
@@ -411,10 +413,10 @@ export default function DashboardPage() {
   const firstName = user?.user_metadata?.full_name?.split(' ')[0] || 'Maturante'
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', display: 'flex', fontFamily: 'var(--fb)' }}>
+    <div className="plan-ploca" style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', display: 'flex', fontFamily: 'var(--fb)' }}>
 
       {/* ══ SIDEBAR ══ */}
-      <div style={{
+      <div className="plan-traka" style={{
         width: 210, flexShrink: 0,
         background: 'rgba(7,9,15,.95)',
         borderRight: '1px solid rgba(255,255,255,.06)',
@@ -425,7 +427,7 @@ export default function DashboardPage() {
         <div style={{ position: 'absolute', bottom: '-20%', left: '-30%', width: 260, height: 260, borderRadius: '50%', background: 'radial-gradient(circle,rgba(75,123,255,.08),transparent 65%)', pointerEvents: 'none', animation: 'orb-b 22s ease-in-out infinite' }} />
 
         {/* Logo */}
-        <div style={{ padding: '20px 16px 16px', borderBottom: '1px solid rgba(255,255,255,.06)', position: 'relative', zIndex: 1 }}>
+        <div className="plan-samo-siroko" style={{ padding: '20px 16px 16px', borderBottom: '1px solid rgba(255,255,255,.06)', position: 'relative', zIndex: 1 }}>
           <div onClick={() => router.push('/')} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer', marginBottom: 14 }}>
             <div style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--blue)', boxShadow: '0 0 10px var(--blue)', flexShrink: 0, animation: 'pulse 2s ease-in-out infinite' }} />
             <span style={{ fontFamily: 'var(--fh)', fontSize: 17, fontWeight: 900, letterSpacing: '-.03em' }}>maturiraj.hr</span>
@@ -441,20 +443,22 @@ export default function DashboardPage() {
         </div>
 
         {/* Nav links */}
-        <nav style={{ flex: 1, padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative', zIndex: 1 }}>
+        <nav aria-label="Plan učenja" style={{ flex: 1, padding: '12px 10px', display: 'flex', flexDirection: 'column', gap: 2, position: 'relative', zIndex: 1 }}>
           {[
             { key: 'danas',    icon: '⊙',  label: 'Danas' },
             { key: 'tjedni',   icon: '▦',  label: 'Plan učenja' },
             { key: 'predmeti', icon: '📊', label: 'Predmeti' },
             { key: 'heatmapa', icon: '🔥', label: 'Aktivnost' },
             { key: 'discere',  icon: '⭐', label: 'Discere' },
-            { key: 'ai',       icon: '✦',  label: 'AI Profesor', badge: hasPro ? null : '2/3' },
+            { key: 'checklist', icon: '✓', label: 'Checklist' },
+            { key: 'ai',       icon: '✦',  label: 'AI Profesor', badge: hasPro ? null : 'PRO' },
             { key: 'kalk',     icon: '⊞',  label: 'Kalkulator' },
           ].map(item => (
-            <button key={item.key} onClick={() => {
+            <button key={item.key} aria-current={activeTab === item.key ? 'page' : undefined} onClick={() => {
               if (item.key === 'ai')      router.push('/ai-profesor')
               else if (item.key === 'kalk')    router.push('/kalkulator')
               else if (item.key === 'discere') router.push('/discere')
+              else if (item.key === 'checklist') router.push('/checklist')
               else setActiveTab(item.key)
             }} style={{
               display: 'flex', alignItems: 'center', gap: 9,
@@ -462,7 +466,7 @@ export default function DashboardPage() {
               background: activeTab === item.key ? 'rgba(75,123,255,.12)' : 'transparent',
               color: activeTab === item.key ? 'var(--blue)' : 'var(--muted)',
               fontSize: 13, fontWeight: activeTab === item.key ? 700 : 400,
-              cursor: 'pointer', textAlign: 'left', width: '100%', transition: 'all .15s',
+              cursor: 'pointer', textAlign: 'left', width: '100%', transition: 'all .15s', fontFamily: 'var(--fb)',
             }}>
               <span style={{ fontSize: 14, width: 16, textAlign: 'center', opacity: .8 }}>{item.icon}</span>
               <span style={{ flex: 1 }}>{item.label}</span>
@@ -473,7 +477,7 @@ export default function DashboardPage() {
 
         {/* PRO upsell */}
         {!hasPro && (
-          <div style={{ margin: '0 10px 12px', padding: '12px', borderRadius: 10, background: 'linear-gradient(135deg,rgba(75,123,255,.12),rgba(124,92,252,.08))', border: '1px solid rgba(75,123,255,.2)', position: 'relative', zIndex: 1 }}>
+          <div className="plan-samo-siroko" style={{ margin: '0 10px 12px', padding: '12px', borderRadius: 10, background: 'linear-gradient(135deg,rgba(75,123,255,.12),rgba(124,92,252,.08))', border: '1px solid rgba(75,123,255,.2)', position: 'relative', zIndex: 1 }}>
             <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 5 }}>Otključaj sve</div>
             <div style={{ fontSize: 11, color: 'var(--muted)', lineHeight: 1.5, marginBottom: 10 }}>Neograničen AI, cijeli Discere i personalizirani plan.</div>
             <button onClick={() => router.push('/pro')} style={{ width: '100%', padding: '8px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#0f1a15', fontSize: 12, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--fb)' }}>
@@ -483,23 +487,23 @@ export default function DashboardPage() {
         )}
 
         {/* Reset link */}
-        <div onClick={() => setShowResetModal(true)} style={{ padding: '10px 14px', borderBottom: '0', borderTop: '1px solid rgba(255,255,255,.06)', fontSize: 12, color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, opacity: .6, transition: 'opacity .15s', position: 'relative', zIndex: 1 }}
+        <button type="button" className="plan-reset" onClick={() => setShowResetModal(true)} style={{ background: 'none', borderLeft: 'none', borderRight: 'none', fontFamily: 'var(--fb)', whiteSpace: 'nowrap', padding: '10px 14px', borderBottom: '0', borderTop: '1px solid rgba(255,255,255,.06)', fontSize: 12, color: '#f87171', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 7, opacity: .6, transition: 'opacity .15s', position: 'relative', zIndex: 1 }}
           onMouseEnter={e => e.currentTarget.style.opacity = '1'}
           onMouseLeave={e => e.currentTarget.style.opacity = '.6'}
         >
           <span>↺</span> Resetiraj plan
-        </div>
+        </button>
       </div>
 
       {/* ══ MAIN CONTENT ══ */}
-      <div style={{ marginLeft: 210, flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh', position: 'relative', paddingTop: 58 }}>
+      <div className="plan-sadrzaj" style={{ marginLeft: 210, minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', minHeight: '100vh', position: 'relative', paddingTop: 58 }}>
         {/* Ambient orbs */}
         <div style={{ position: 'fixed', top: '-15%', right: '-10%', width: 500, height: 500, borderRadius: '50%', background: 'radial-gradient(circle,rgba(75,123,255,.08),transparent 65%)', filter: 'blur(60px)', pointerEvents: 'none', zIndex: 0, animation: 'orb-b 18s ease-in-out infinite' }} />
 
         <div style={{ position: 'relative', zIndex: 1, flex: 1, display: 'flex', flexDirection: 'column' }}>
 
           {/* ── Header ── */}
-          <div style={{ padding: '28px 28px 0', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+          <div style={{ padding: 'var(--plan-rub, 28px) var(--plan-rub, 28px) 0', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
             <div>
               <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '.12em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 8 }}>Plan učenja</div>
               <div style={{ fontFamily: 'var(--fh)', fontSize: 30, fontWeight: 900, lineHeight: 1.1, marginBottom: 4, letterSpacing: '-.03em' }}>
@@ -520,7 +524,7 @@ export default function DashboardPage() {
           </div>
 
           {/* ── Top stat row ── */}
-          <div style={{ padding: '20px 28px', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }} className="dashboard-stat-grid">
+          <div style={{ padding: '20px var(--plan-rub, 28px)', display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 10 }} className="dashboard-stat-grid">
             {/* Countdown */}
             <div style={{ ...card, padding: '16px 18px', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: -20, right: -20, width: 70, height: 70, borderRadius: '50%', background: 'rgba(248,113,113,.1)', filter: 'blur(20px)', pointerEvents: 'none' }} />
@@ -544,24 +548,12 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Streak */}
-            <div style={{ ...card, padding: hasPro ? '16px 18px' : 0, position: 'relative', overflow: 'hidden' }}>
-              {hasPro ? (
-                <>
-                  <div style={{ position: 'absolute', top: -20, right: -20, width: 70, height: 70, borderRadius: '50%', background: 'rgba(251,191,36,.08)', filter: 'blur(20px)', pointerEvents: 'none' }} />
-                  <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
-                  <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: stats?.streak > 0 ? 'var(--gold)' : 'var(--muted)', lineHeight: 1, marginBottom: 3 }}>{isNewUser ? '—' : stats?.streak || 0}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{stats?.streak === 0 ? 'Nema streaka' : 'dana za redom'}</div>
-                </>
-              ) : (
-                <ProBlur onUpgrade={() => router.push('/pro')} label="Streak" compact>
-                  <div style={{ padding: '16px 18px' }}>
-                    <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
-                    <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: 'var(--gold)', lineHeight: 1, marginBottom: 3 }}>7</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)' }}>dana za redom</div>
-                  </div>
-                </ProBlur>
-              )}
+            {/* Niz dana učenja vide svi; statistika ispod ostaje PRO. */}
+            <div style={{ ...card, padding: '16px 18px', position: 'relative', overflow: 'hidden' }}>
+              <div style={{ position: 'absolute', top: -20, right: -20, width: 70, height: 70, borderRadius: '50%', background: 'rgba(251,191,36,.08)', filter: 'blur(20px)', pointerEvents: 'none' }} />
+              <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
+              <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: stats?.streak > 0 ? 'var(--gold)' : 'var(--muted)', lineHeight: 1, marginBottom: 3 }}>{isNewUser ? '—' : stats?.streak || 0}</div>
+              <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{stats?.streak === 0 ? 'Nema streaka' : 'dana za redom'}</div>
             </div>
 
             {/* Predviđanje */}
@@ -588,7 +580,7 @@ export default function DashboardPage() {
 
           {/* ── Onboarding banner ── */}
           {showOnboarding && (
-            <div style={{ margin: '0 28px 20px', borderRadius: 20, overflow: 'hidden', border: '1px solid rgba(75,123,255,.25)', background: 'linear-gradient(135deg,rgba(75,123,255,.1),rgba(124,92,252,.06))', animation: 'up .5s cubic-bezier(.16,1,.3,1)' }}>
+            <div style={{ margin: '0 var(--plan-rub, 28px) 20px', borderRadius: 20, overflow: 'hidden', border: '1px solid rgba(75,123,255,.25)', background: 'linear-gradient(135deg,rgba(75,123,255,.1),rgba(124,92,252,.06))', animation: 'up .5s cubic-bezier(.16,1,.3,1)' }}>
               <div style={{ height: 2, background: 'linear-gradient(90deg,var(--blue),var(--violet))' }} />
               <div style={{ padding: '20px 22px' }}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
@@ -626,11 +618,11 @@ export default function DashboardPage() {
 
           {/* ─── Danas / Tjedni: Calendar + Sidebar layout ─── */}
           {(activeTab === 'danas' || activeTab === 'tjedni') && (
-            <div style={{ padding: '0 28px', display: 'grid', gridTemplateColumns: '1fr 270px', gap: 14, flex: 1 }} className="dashboard-main-grid">
+            <div style={{ padding: '0 var(--plan-rub, 28px)', display: 'grid', gridTemplateColumns: '1fr 270px', gap: 14, flex: 1 }} className="dashboard-main-grid">
 
               {/* Calendar section */}
               <div>
-                <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <div style={{ marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontFamily: 'var(--fh)', fontSize: 20, fontWeight: 900 }}>Sljedeća {kalendar.length} tjedna plana</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Svaki red je jedan tjedan plana. Odaberi dan za detalje.</div>
@@ -661,7 +653,8 @@ export default function DashboardPage() {
                           else if (isExam)  bg = 'rgba(248,113,113,.08)'
                           else if (isToday) bg = `${subjectColors[w?.subject_id] || 'rgba(75,123,255,1)'}14`
                           return (
-                            <div key={date} onClick={() => setSelectedDay(isSelected ? null : date)} style={{
+                            <button type="button" key={date} className="plan-dan" aria-pressed={isSelected} aria-label={`${dayName(date)} ${dayNum(date)}. ${monthName(date)}${isToday ? ', danas' : ''}: ${w ? w.subject_name : 'bez zadatka'}`} onClick={() => setSelectedDay(isSelected ? null : date)} style={{
+                              fontFamily: 'var(--fb)', color: 'var(--text)', textAlign: 'left', width: '100%',
                               padding: '8px 10px', borderRadius: 12, cursor: 'pointer',
                               background: bg,
                               border: isSelected ? `1px solid ${color}` : isToday ? `1px solid ${color}66` : isExam ? '1px solid rgba(248,113,113,.3)' : '1px solid rgba(255,255,255,.06)',
@@ -671,13 +664,13 @@ export default function DashboardPage() {
                               onMouseEnter={e => { if (!isSelected) e.currentTarget.style.borderColor = color+'55' }}
                               onMouseLeave={e => { if (!isSelected) e.currentTarget.style.borderColor = isToday ? color+'66' : '#1e2440' }}
                             >
-                              {isToday && <div style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: subjectColors[w?.subject_id] || 'var(--blue)', color: '#fff' }}>danas</div>}
-                              {isExam && !isToday && <div style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: '#f87171', color: '#fff' }}>sim.</div>}
+                              {isToday && <div className="plan-oznaka" style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: subjectColors[w?.subject_id] || 'var(--blue)', color: '#fff' }}>danas</div>}
+                              {isExam && !isToday && <div className="plan-oznaka" style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: '#f87171', color: '#fff' }}>sim.</div>}
                               <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--muted)', marginBottom: 2 }}>{dayName(date)}</div>
                               <div style={{ fontFamily: 'var(--fh)', fontSize: 17, fontWeight: 700, color: w?.completed ? 'var(--green)' : 'var(--text)', lineHeight: 1, marginBottom: 4 }}>{dayNum(date)}.</div>
                               {w ? (
                                 <>
-                                  <div style={{ fontSize: 10, color: w.completed ? 'var(--green)' : color, fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                                  <div className="plan-dan-predmet" style={{ fontSize: 10, color: w.completed ? 'var(--green)' : color, fontWeight: 600, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                     {w.subject_name || w.topic?.split('—')?.[0]?.trim()}
                                   </div>
                                   <div style={{ marginTop: 5, height: 2, borderRadius: 99, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
@@ -687,7 +680,7 @@ export default function DashboardPage() {
                               ) : (
                                 <div style={{ fontSize: 10, color: 'rgba(255,255,255,.2)' }}>—</div>
                               )}
-                            </div>
+                            </button>
                           )
                         })}
                       </div>
@@ -699,7 +692,7 @@ export default function DashboardPage() {
                 <div style={{ marginTop: 18 }}>
                   <div style={{ fontFamily: 'var(--fh)', fontSize: 16, fontWeight: 700, marginBottom: 10 }}>Sljedećih {Math.min(upcomingWeeks.length, 4)} tjedana</div>
                   {upcomingWeeks.length === 0 ? (
-                    <div style={{ ...card, padding: '28px 20px', textAlign: 'center', color: 'var(--muted)' }}>
+                    <div style={{ ...card, padding: 'var(--plan-rub, 28px) 20px', textAlign: 'center', color: 'var(--muted)' }}>
                       <div style={{ fontSize: 28, marginBottom: 8 }}>🎉</div>
                       <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>Sve tjedne si završio!</div>
                       <div style={{ fontSize: 12 }}>Izniman rad. Plan je kompletiran.</div>
@@ -770,10 +763,13 @@ export default function DashboardPage() {
                         ? `Pun test iz 2024. pod uvjetima. Za ${Math.max(0, nextMilestone.week_num - (stats?.completed || 0))} tj.`
                         : nextMilestone.topic}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--green)' }} />
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>Cilj: <span style={{ color: 'var(--green)', fontWeight: 700 }}>{stats?.projectedPct || 0}%+</span></span>
-                    </div>
+                    {/* Predviđanje je statistika, dostupna uz PRO kao i kartica gore. */}
+                    {hasPro && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <div style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--green)' }} />
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>Cilj: <span style={{ color: 'var(--green)', fontWeight: 700 }}>{stats?.projectedPct || 0}%+</span></span>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -873,7 +869,7 @@ export default function DashboardPage() {
           {/* ─── TAB: Napredak po predmetima ─── */}
           {activeTab === 'predmeti' && (
             hasPro ? (
-              <div style={{ padding: '0 28px 28px' }}>
+              <div style={{ padding: '0 var(--plan-rub, 28px) var(--plan-rub, 28px)' }}>
                 <div style={card}>
                   <div style={{ padding: '20px 22px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
                     <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 4 }}>Analiza</div>
@@ -922,7 +918,7 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div style={{ padding: '0 28px 28px' }}>
+              <div style={{ padding: '0 var(--plan-rub, 28px) var(--plan-rub, 28px)' }}>
                 <ProBlur onUpgrade={() => router.push('/pro')} label="Analiza po predmetima">
                   <div style={card}>
                     <div style={{ padding: '20px 22px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
@@ -950,7 +946,7 @@ export default function DashboardPage() {
           {/* ─── TAB: Heatmapa ─── */}
           {activeTab === 'heatmapa' && (
             hasPro ? (
-              <div style={{ padding: '0 28px 28px' }}>
+              <div style={{ padding: '0 var(--plan-rub, 28px) var(--plan-rub, 28px)' }}>
                 <div style={card}>
                   <div style={{ padding: '20px 22px', borderBottom: '1px solid rgba(255,255,255,.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
                     <div>
@@ -1006,7 +1002,7 @@ export default function DashboardPage() {
                 </div>
               </div>
             ) : (
-              <div style={{ padding: '0 28px 28px' }}>
+              <div style={{ padding: '0 var(--plan-rub, 28px) var(--plan-rub, 28px)' }}>
                 <ProBlur onUpgrade={() => router.push('/pro')} label="Heatmapa aktivnosti">
                   <div style={card}>
                     <div style={{ padding: '20px 22px', borderBottom: '1px solid rgba(255,255,255,.06)' }}>
@@ -1033,7 +1029,7 @@ export default function DashboardPage() {
 
         {/* ── Bottom day detail bar ── */}
         {(activeTab === 'danas' || activeTab === 'tjedni') && (selectedDay || today) && (
-          <div style={{ position: 'sticky', bottom: 0, background: 'rgba(7,9,15,.95)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(255,255,255,.06)', padding: '12px 28px', display: 'flex', alignItems: 'center', gap: 14, zIndex: 100 }}>
+          <div className="plan-dan-detalji" style={{ position: 'sticky', bottom: 0, background: 'rgba(7,9,15,.95)', backdropFilter: 'blur(20px)', borderTop: '1px solid rgba(255,255,255,.06)', padding: '12px var(--plan-rub, 28px)', display: 'flex', alignItems: 'center', gap: 14, zIndex: 100 }}>
             {(() => {
               const dayKey = selectedDay || today
               const w = dayWeekMap[dayKey]
@@ -1075,9 +1071,9 @@ export default function DashboardPage() {
       {/* ── Reset modal ── */}
       {showResetModal && (
         <div onClick={e => e.target === e.currentTarget && setShowResetModal(false)} style={{ position: 'fixed', inset: 0, zIndex: 600, background: 'rgba(7,9,15,.88)', backdropFilter: 'blur(12px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-          <div style={{ ...card, padding: '32px 28px', maxWidth: 420, width: '100%', animation: 'up .3s cubic-bezier(.16,1,.3,1)' }}>
+          <div ref={resetDijalog} role="dialog" aria-modal="true" aria-labelledby="reset-naslov" tabIndex={-1} style={{ ...card, padding: '32px 28px', maxWidth: 420, width: '100%', outline: 'none', animation: 'up .3s cubic-bezier(.16,1,.3,1)' }}>
             <div style={{ fontSize: 36, marginBottom: 16, textAlign: 'center' }}>🗑️</div>
-            <div style={{ fontFamily: 'var(--fh)', fontSize: 22, fontWeight: 900, marginBottom: 10, textAlign: 'center' }}>Resetirati plan?</div>
+            <h2 id="reset-naslov" style={{ fontFamily: 'var(--fh)', fontSize: 22, fontWeight: 900, margin: '0 0 10px', textAlign: 'center' }}>Resetirati plan?</h2>
             <div style={{ fontSize: 14, color: 'var(--muted)', lineHeight: 1.7, marginBottom: 24, textAlign: 'center' }}>Ovo će obrisati <strong style={{ color: 'var(--text)' }}>sve tjedne, napredak i logove</strong>. Nije moguće poništiti.</div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button onClick={() => setShowResetModal(false)} style={{ flex: 1, padding: '12px', borderRadius: 12, border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.04)', color: 'var(--muted)', fontSize: 14, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--fb)' }}>Odustani</button>
@@ -1098,6 +1094,28 @@ export default function DashboardPage() {
         @media (max-width: 640px) {
           .dashboard-stat-grid { grid-template-columns: 1fr 1fr !important; }
           .dashboard-main-grid { grid-template-columns: 1fr !important; }
+        }
+        @media (max-width: 900px) {
+          .plan-ploca { flex-direction: column; padding-top: 58px; }
+          .plan-traka {
+            position: sticky !important; top: 58px !important; bottom: auto !important;
+            width: 100% !important; flex-direction: row !important; align-items: center;
+            overflow-x: auto; border-right: none !important; border-bottom: 1px solid rgba(255,255,255,.06);
+          }
+          .plan-traka > div:first-child, .plan-samo-siroko { display: none !important; }
+          .plan-traka nav { flex: 0 0 auto !important; flex-direction: row !important; padding: 6px 8px !important; }
+          .plan-traka nav button { width: auto !important; min-height: 44px; white-space: nowrap; }
+          .plan-reset { flex: 0 0 auto; border-top: none !important; min-height: 44px; }
+          .plan-sadrzaj { margin-left: 0 !important; padding-top: 0 !important; width: 100%; }
+        }
+        @media (max-width: 640px) {
+          .plan-sadrzaj { --plan-rub: 16px; }
+          .plan-kalendar-red { gap: 4px !important; }
+          .plan-dan { padding: 6px 4px !important; min-height: 56px !important; text-align: center !important; }
+          .plan-dan-predmet, .plan-oznaka { display: none !important; }
+          .plan-dan-detalji { flex-wrap: wrap; gap: 8px 14px !important; }
+          .plan-dan-detalji > div:nth-child(2) { display: none; }
+          .plan-dan-detalji > div:nth-child(3) { flex-basis: 100% !important; }
         }
       `}</style>
     </div>
