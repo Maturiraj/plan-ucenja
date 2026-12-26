@@ -1,5 +1,8 @@
 'use client'
 import { useRouter } from 'next/navigation'
+import { getPrice } from '@/lib/billing/plans'
+
+const PRO_YEARLY = getPrice('pro', 'yearly')
 
 const PRO_FEATURES = [
   {
@@ -213,12 +216,12 @@ export default function ProUpsellModal({ onClose, currentPlanWeeks = 0, satiTjed
               <div style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, marginBottom: 4 }}>PRO plan</div>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
                 <span style={{ fontFamily: 'var(--fh)', fontSize: 32, fontWeight: 900, color: 'var(--blue)', lineHeight: 1 }}>
-                  19,99€
+                  {getPrice('pro').perMonth}€
                 </span>
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>/mj</span>
               </div>
               <div style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700, marginTop: 3 }}>
-                Ili 120€/god — uštedi 50%
+                Ili {PRO_YEARLY.totalLabel}{PRO_YEARLY.savingsPercent > 0 && ` — uštedi ${PRO_YEARLY.savingsPercent}%`}
               </div>
             </div>
             <button
