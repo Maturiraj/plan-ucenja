@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import { isoDatum } from '../../lib/rokovi'
 
 const MOODS = [
   { val: 1, emoji: '😵', label: 'Teško' },
@@ -31,7 +32,7 @@ export default function DailyLogWidget({ userId, planId, subjects = [], onLogged
     setSaving(true)
     setError(null)
 
-    const today = new Date().toISOString().split('T')[0]
+    const today = isoDatum(new Date())
 
     const { error: e } = await supabase
       .from('progress_log')

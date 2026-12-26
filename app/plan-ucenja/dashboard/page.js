@@ -6,7 +6,8 @@ import { useAuth } from '@/lib/hooks/useAuth'
 import DailyLogWidget from './components/DailyLogWidget'
 import AdaptiveToastContainer from './components/AdaptiveToast'
 import { analyzeplan, applyAdaptiveChanges } from '@/lib/hooks/useAdaptivePlan'
-import { prviIspit } from '../lib/rokovi'
+import { isoDatum, prviIspit } from '../lib/rokovi'
+import { kalendarPlana } from '../lib/kalendar'
 import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
 import ProBlur from '@/components/dashboard/ProBlur'
 
@@ -19,15 +20,6 @@ function dayNum(dateStr) {
 }
 function monthName(dateStr) {
   return new Date(dateStr).toLocaleDateString('hr-HR', { month: 'short' }).toUpperCase()
-}
-function getNext30Days() {
-  const days = []
-  const today = new Date(); today.setHours(0, 0, 0, 0)
-  for (let i = 0; i < 30; i++) {
-    const d = new Date(today); d.setDate(today.getDate() + i)
-    days.push(d.toISOString().split('T')[0])
-  }
-  return days
 }
 const SAVJETI = [
   'Ne učiš više od 90 min bez pauze. Nakon zadataka, odmori oči 10 min — mozak pamti tek kad miruje.',
@@ -57,7 +49,7 @@ function getLast12Weeks() {
     for (let d = 0; d < 7; d++) {
       const date = new Date(today)
       date.setDate(today.getDate() - w * 7 - (6 - d))
-      days.push(date.toISOString().split('T')[0])
+      days.push(isoDatum(date))
     }
     weeks.push(days)
   }
@@ -137,7 +129,7 @@ export default function DashboardPage() {
         .from('progress_log')
         .select('*')
         .eq('user_id', user.id)
-        .gte('logged_date', from.toISOString().split('T')[0])
+        .gte('logged_date', isoDatum(from))
       setProgressLog(logData || [])
 
       setLoading(false)
@@ -160,21 +152,37 @@ export default function DashboardPage() {
         : w
     ))
 
-    await supabase
+    const { error: weekError } = await supabase
       .from('plan_weeks')
       .update({ completed: newCompleted, completed_at: newCompleted ? now : null })
       .eq('id', week.id)
 
-    // Upiši u progress log
+    if (weekError) {
+      setWeeks(prev => prev.map(w => (w.id === week.id ? week : w)))
+      addToast('Promjena nije spremljena. Pokušaj ponovno.', 'warning')
+      setTogglingId(null)
+      return
+    }
+
+    // Napredak prati oznaku tjedna: označavanje ga upisuje, a poništavanje briše.
     if (newCompleted) {
-      await supabase.from('progress_log').insert({
+      const { data: log } = await supabase.from('progress_log').insert({
         user_id:     user.id,
         plan_id:     plan.id,
         week_id:     week.id,
         subject_id:  week.subject_id,
-        logged_date: new Date().toISOString().split('T')[0],
+        logged_date: isoDatum(new Date()),
         hours_spent: week.hours,
-      })
+      }).select('*').maybeSingle()
+      if (log) setProgressLog(prev => [...prev, log])
+    } else {
+      const { error: logError } = await supabase
+        .from('progress_log')
+        .delete()
+        .eq('user_id', user.id)
+        .eq('week_id', week.id)
+      if (logError) addToast('Tjedan je odznačen, ali upisani sati nisu obrisani.', 'warning')
+      else setProgressLog(prev => prev.filter(l => l.week_id !== week.id))
     }
 
     // ── Adaptivna rekalkulacija (samo kad označavamo kao završeno) ──
@@ -286,7 +294,7 @@ export default function DashboardPage() {
     const logDates = new Set(progressLog.map(l => l.logged_date))
     let streak = 0
     const d = new Date()
-    while (logDates.has(d.toISOString().split('T')[0])) {
+    while (logDates.has(isoDatum(d))) {
       streak++
       d.setDate(d.getDate() - 1)
     }
@@ -302,17 +310,12 @@ export default function DashboardPage() {
   const showOnboarding = isNewUser && !onboardingDismissed
 
   /* ─── Calendar helpers ─────────────────────────── */
-  const next30 = useMemo(() => getNext30Days(), [])
-  const today  = new Date().toISOString().split('T')[0]
-
-  const dayWeekMap = useMemo(() => {
-    const map = {}
-    if (!weeks.length) return map
-    weeks.forEach((w, i) => { if (i < next30.length) map[next30[i]] = w })
-    return map
-  }, [weeks, next30])
-
-  const todayWeek = dayWeekMap[today]
+  const today      = isoDatum(new Date())
+  const kalendar   = useMemo(() => kalendarPlana(plan, weeks), [plan, weeks])
+  const dayWeekMap = useMemo(
+    () => Object.fromEntries(kalendar.flatMap(red => red.dani.map(dan => [dan, red.tjedan]))),
+    [kalendar]
+  )
 
   /* ─── Weak subjects (least completed %) ───────── */
   const weakSubjects = useMemo(() => {
@@ -360,13 +363,7 @@ export default function DashboardPage() {
     return map
   }, [plan])
 
-  /* ─── Current + upcoming weeks ────────────────── */
-  const currentWeekNum = useMemo(() => {
-    if (!plan) return 1
-    const elapsed = Math.ceil((new Date() - new Date(plan.created_at)) / (1000 * 60 * 60 * 24 * 7))
-    return Math.max(1, elapsed)
-  }, [plan])
-
+  /* ─── Upcoming weeks ────────────────── */
   const upcomingWeeks  = useMemo(() =>
     weeks.filter(w => !w.completed).slice(0, 8),
     [weeks]
@@ -635,11 +632,11 @@ export default function DashboardPage() {
               <div>
                 <div style={{ marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <div>
-                    <div style={{ fontFamily: 'var(--fh)', fontSize: 20, fontWeight: 900 }}>Tvojih {next30.length} dana</div>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Svaki kvadrat je dan. Klikni za detalje.</div>
+                    <div style={{ fontFamily: 'var(--fh)', fontSize: 20, fontWeight: 900 }}>Sljedeća {kalendar.length} tjedna plana</div>
+                    <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>Svaki red je jedan tjedan plana. Odaberi dan za detalje.</div>
                   </div>
                   <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                    {[{ color:'var(--green)', label:'odrađeno' }, { color:'var(--blue)', label:'u tijeku' }, { color:'rgba(255,255,255,.06)', label:'buduće' }, { color:'#f87171', label:'ispit' }].map(l => (
+                    {[{ color:'var(--green)', label:'odrađeno' }, { color:'var(--blue)', label:'u tijeku' }, { color:'rgba(255,255,255,.06)', label:'buduće' }, { color:'#f87171', label:'simulacija' }].map(l => (
                       <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--muted)' }}>
                         <div style={{ width: 8, height: 8, borderRadius: 2, background: l.color }} />{l.label}
                       </div>
@@ -647,16 +644,14 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Day grid — 5 rows × 6 cols */}
+                {/* Red = tjedan plana, 7 dana */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {[0,1,2,3,4].map(weekIdx => {
-                    const weekDays = next30.slice(weekIdx * 6, weekIdx * 6 + 6)
-                    if (!weekDays.length) return null
+                  {kalendar.map(red => {
                     return (
-                      <div key={weekIdx} style={{ display: 'grid', gridTemplateColumns: 'auto repeat(6,1fr)', gap: 6, alignItems: 'center' }}>
-                        <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', width: 28, textAlign: 'right', paddingRight: 6 }}>TJ{weekIdx+1}</div>
-                        {weekDays.map(date => {
-                          const w = dayWeekMap[date]
+                      <div key={red.broj} className="plan-kalendar-red" style={{ display: 'grid', gridTemplateColumns: 'auto repeat(7,minmax(0,1fr))', gap: 6, alignItems: 'center' }}>
+                        <div style={{ fontSize: 9, fontWeight: 700, color: 'var(--muted)', width: 28, textAlign: 'right', paddingRight: 6 }}>TJ{red.broj}</div>
+                        {red.dani.map(date => {
+                          const w = red.tjedan
                           const isToday    = date === today
                           const isSelected = date === selectedDay
                           const color      = w ? (subjectColors[w.subject_id] || 'var(--blue)') : 'rgba(255,255,255,.12)'
@@ -677,7 +672,7 @@ export default function DashboardPage() {
                               onMouseLeave={e => { if (!isSelected) e.currentTarget.style.borderColor = isToday ? color+'66' : '#1e2440' }}
                             >
                               {isToday && <div style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: subjectColors[w?.subject_id] || 'var(--blue)', color: '#fff' }}>danas</div>}
-                              {isExam && !isToday && <div style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: '#f87171', color: '#fff' }}>ispit</div>}
+                              {isExam && !isToday && <div style={{ position: 'absolute', top: 5, right: 5, fontSize: 8, fontWeight: 800, padding: '1px 5px', borderRadius: 999, background: '#f87171', color: '#fff' }}>sim.</div>}
                               <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--muted)', marginBottom: 2 }}>{dayName(date)}</div>
                               <div style={{ fontFamily: 'var(--fh)', fontSize: 17, fontWeight: 700, color: w?.completed ? 'var(--green)' : 'var(--text)', lineHeight: 1, marginBottom: 4 }}>{dayNum(date)}.</div>
                               {w ? (
@@ -686,18 +681,15 @@ export default function DashboardPage() {
                                     {w.subject_name || w.topic?.split('—')?.[0]?.trim()}
                                   </div>
                                   <div style={{ marginTop: 5, height: 2, borderRadius: 99, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
-                                    <div style={{ height: '100%', width: w.completed ? '100%' : isToday ? '40%' : '0%', background: w.completed ? 'var(--green)' : color, borderRadius: 99 }} />
+                                    <div style={{ height: '100%', width: w.completed ? '100%' : '0%', background: w.completed ? 'var(--green)' : color, borderRadius: 99 }} />
                                   </div>
                                 </>
                               ) : (
-                                <div style={{ fontSize: 10, color: 'rgba(255,255,255,.2)' }}>odmor</div>
+                                <div style={{ fontSize: 10, color: 'rgba(255,255,255,.2)' }}>—</div>
                               )}
                             </div>
                           )
                         })}
-                        {weekDays.length < 6 && Array.from({ length: 6 - weekDays.length }).map((_, i) => (
-                          <div key={`empty-${i}`} style={{ minHeight: 72, borderRadius: 12, background: 'transparent', border: '1px solid transparent' }} />
-                        ))}
                       </div>
                     )
                   })}
@@ -858,7 +850,7 @@ export default function DashboardPage() {
                     <DailyLogWidget
                       userId={user.id} planId={plan.id} subjects={plan.subjects || []}
                       onLogged={({ subjectId, hours }) => {
-                        const tod = new Date().toISOString().split('T')[0]
+                        const tod = isoDatum(new Date())
                         setProgressLog(prev => [...prev, { id:`temp-${Date.now()}`, user_id:user.id, plan_id:plan.id, subject_id:subjectId, logged_date:tod, hours_spent:hours }])
                       }}
                     />
@@ -1046,14 +1038,11 @@ export default function DashboardPage() {
               const dayKey = selectedDay || today
               const w = dayWeekMap[dayKey]
               if (!w) return <div style={{ fontSize: 13, color: 'var(--muted)' }}>Nema zadataka za ovaj dan.</div>
-              const color    = subjectColors[w.subject_id] || 'var(--blue)'
-              const totalMin = w.hours * 60
-              const doneMin  = w.completed ? totalMin : (dayKey === today ? Math.round(totalMin * 0.4) : 0)
               return (
                 <>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0 }}>
                     <div style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--green)' }} />
-                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>{dayName(dayKey)} · {dayNum(dayKey)}. {monthName(dayKey)} · DAN {next30.indexOf(dayKey)+1}/{next30.length}</span>
+                    <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--muted)' }}>{dayName(dayKey)} · {dayNum(dayKey)}. {monthName(dayKey)} · TJEDAN {w.week_num}</span>
                   </div>
                   <div style={{ height: 18, width: 1, background: 'rgba(255,255,255,.06)', flexShrink: 0 }} />
                   <div style={{ flex: 1 }}>
@@ -1061,10 +1050,7 @@ export default function DashboardPage() {
                     {w.note && <div style={{ fontSize: 11, color: 'var(--muted)' }}>{w.note}</div>}
                   </div>
                   <div style={{ flexShrink: 0, textAlign: 'right' }}>
-                    <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 3 }}>{doneMin}/{totalMin} min</div>
-                    <div style={{ width: 110, height: 3, borderRadius: 99, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${totalMin > 0 ? (doneMin/totalMin)*100 : 0}%`, background: 'var(--green)', borderRadius: 99 }} />
-                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--muted)' }}>{w.hours} h ovaj tjedan</div>
                   </div>
                   {!w.completed && (
                     <button onClick={() => toggleWeek(w)} disabled={!!togglingId} style={{ padding: '8px 14px', borderRadius: 8, border: 'none', background: 'var(--green)', color: '#0f1a15', fontSize: 12, fontWeight: 700, cursor: togglingId ? 'not-allowed' : 'pointer', flexShrink: 0, fontFamily: 'var(--fb)' }}>
