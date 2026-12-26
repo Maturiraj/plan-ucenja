@@ -12,8 +12,12 @@ import PlanSidebar from './components/PlanSidebar'
 import SavePlanModal from './components/SavePlanModal'
 import CelebrationSplash from './components/CelebrationSplash'
 import ProUpsellModal from './components/ProUpsellModal'
-import { buildFreePlan, buildProPlan, PREDMETI_PLAN } from './lib/planGenerator'
-import { rijecTjedan, tjedniIspita, trajanjePlana } from './lib/rokovi'
+import Izvedivost from './components/Izvedivost'
+import { spremiIzbor, ucitajIzbor } from './lib/izbor'
+import { buildFreePlan, buildProPlan, izvedivost } from './lib/planGenerator'
+import { bezRazine, izborIzPlana, planPredmet } from './lib/predmeti'
+import { SATI_PO_TEMI } from './lib/raspored'
+import { predstojeci, rijecTjedan, tjedniIspita, trajanjePlana } from './lib/rokovi'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useSavePlan } from '@/lib/hooks/useSavePlan'
 import { canAccess } from '@/lib/entitlements'
@@ -53,6 +57,9 @@ const TREBA_STANDARD = {
   akcija: 'Pogledaj Standard plan',
 }
 
+// Skica prije prijave; starije skice nose samo šifre predmeta.
+const izborIzSkice = (draft) => (draft?.izbor?.length ? draft.izbor : izborIzPlana(draft?.selPredmeti))
+
 export default function PlanUcenja() {
   usePageTracking('plan-ucenja')
   const router = useRouter()
@@ -65,7 +72,10 @@ export default function PlanUcenja() {
 
   const [currentStep,    setCurrentStep]    = useState(1)
   const [isAnimating,    setIsAnimating]    = useState(false)
-  const [selPredmeti,    setSelPredmeti]    = useState([])
+  const [izbor,          setIzbor]          = useState([])   // [{ id, razina }]
+  const [satiPoTemi,     setSatiPoTemi]     = useState(SATI_PO_TEMI)
+  const [aktivniPlan,    setAktivniPlan]    = useState(null)
+  const [odradeno,       setOdradeno]       = useState([])
   const [satiTjedno,     setSatiTjedno]     = useState(10)
   const [planMode,       setPlanMode]       = useState('free')
   const [hoveredPred,    setHoveredPred]    = useState(null)
@@ -86,50 +96,62 @@ export default function PlanUcenja() {
   const standardEmoji = isPaid && !isPro ? '⭐' : '⭐'
   const standardEyebrow = isPaid && !isPro ? 'STANDARD' : 'BESPLATNO'
 
-  const groups = useMemo(() => [...new Set(PREDMETI_PLAN.map((p) => p.group))], [])
   const MAX_PREDMETA = 9
-  const togglePred = (id) =>
-    setSelPredmeti((s) => {
-      if (s.includes(id)) return s.filter((x) => x !== id)
-      if (s.length >= MAX_PREDMETA) return s
-      const pred = PREDMETI_PLAN.find((p) => p.id === id)
-      // Auto-deselect any other subject from the same mutex group
-      const withoutMutex = pred?.mutexGroup
-        ? s.filter((x) => {
-            const other = PREDMETI_PLAN.find((p) => p.id === x)
-            return other?.mutexGroup !== pred.mutexGroup
-          })
-        : s
-      return [...withoutMutex, id]
+  const togglePred = (id) => {
+    setIzbor((s) => {
+      if (s.some((p) => p.id === id)) return s.filter((p) => p.id !== id)
+      return s.length >= MAX_PREDMETA ? s : [...s, { id, razina: null }]
     })
+  }
+  const postaviRazinu = (id, razina) => setIzbor((s) => s.map((p) => (p.id === id ? { ...p, razina } : p)))
 
-  const selectedSubjects = useMemo(
-    () => selPredmeti.map((id) => PREDMETI_PLAN.find((p) => p.id === id)).filter(Boolean),
-    [selPredmeti]
-  )
+  const selectedSubjects = useMemo(() => izbor.map(planPredmet).filter(Boolean), [izbor])
+  const zaUcenje = useMemo(() => (selectedSubjects.length ? predstojeci(selectedSubjects) : []), [selectedSubjects])
+  const nedostajeRazina = useMemo(() => bezRazine(izbor), [izbor])
+
+  // Izbor iz aktivnog plana ili checkliste, da ga učenik ne upisuje ponovno.
+  const izborDirnut = useRef(false)
+  const userId = user?.id ?? null
+  useEffect(() => {
+    if (authLoading) return
+    let vrijedi = true
+    ucitajIzbor(userId).then(({ izbor: spremljeno, plan, odradeno: teme }) => {
+      if (!vrijedi) return
+      setAktivniPlan(plan)
+      setOdradeno(teme)
+      if (izborDirnut.current || !spremljeno.length) return
+      setIzbor((s) => (s.length ? s : spremljeno))
+      if (plan?.hours_per_week) setSatiTjedno(plan.hours_per_week)
+      if (plan?.subjects?.[0]?.satiPoTemi) setSatiPoTemi(plan.subjects[0].satiPoTemi)
+    })
+    return () => { vrijedi = false }
+  }, [authLoading, userId])
+
   // Plan traje do zadnjeg ispita odabranih predmeta, ne do početka roka.
   const tjednaPlana = useMemo(
-    () => (selectedSubjects.length ? trajanjePlana(selectedSubjects) : tjednaDoMature),
-    [selectedSubjects, tjednaDoMature]
+    () => (zaUcenje.length ? trajanjePlana(zaUcenje) : tjednaDoMature),
+    [zaUcenje, tjednaDoMature]
   )
-  const ispiti = useMemo(() => tjedniIspita(selectedSubjects), [selectedSubjects])
+  const ispiti = useMemo(() => tjedniIspita(zaUcenje), [zaUcenje])
   const ukupnoSati = satiTjedno * tjednaPlana
 
-  const previewPlan = useMemo(
-    () => buildFreePlan(selectedSubjects, satiTjedno, Math.min(4, Math.max(1, selectedSubjects.length || 1))),
-    [selectedSubjects, satiTjedno]
-  )
+  // Raspored se računa za cijelo razdoblje, a prikazuje se samo početak.
   const freePlan = useMemo(
-    () => buildFreePlan(selectedSubjects, satiTjedno, Math.min(tjednaPlana, 10), ispiti),
-    [selectedSubjects, satiTjedno, tjednaPlana, ispiti]
+    () => buildFreePlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi]
   )
   const proPlan = useMemo(
-    () => buildProPlan(selectedSubjects, satiTjedno, Math.min(tjednaPlana, 10), ispiti),
-    [selectedSubjects, satiTjedno, tjednaPlana, ispiti]
+    () => buildProPlan(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, satiPoTemi]
   )
-  const displayedPlan = planMode === 'pro' ? proPlan : freePlan
+  const previewPlan = freePlan.slice(0, Math.min(4, Math.max(1, zaUcenje.length)))
+  const stane = useMemo(
+    () => izvedivost(zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode === 'pro', satiPoTemi),
+    [zaUcenje, satiTjedno, tjednaPlana, ispiti, odradeno, planMode, satiPoTemi]
+  )
+  const displayedPlan = (planMode === 'pro' ? proPlan : freePlan).slice(0, 10)
 
-  const canGoStep2 = selPredmeti.length > 0
+  const canGoStep2 = izbor.length > 0 && nedostajeRazina.length === 0
   const canGoStep3 = canGoStep2
   const canGoStep4 = canGoStep3
 
@@ -168,6 +190,7 @@ export default function PlanUcenja() {
 
   const nextStep   = () => {
     if (currentStep === 1 && !canGoStep2) return
+    if (currentStep === 1) spremiIzbor(userId, izbor)
     if (currentStep === 2 && !canGoStep3) return
     if (currentStep === 3 && !canGoStep4) return
     if (currentStep < 4) goToStep(currentStep + 1)
@@ -176,7 +199,8 @@ export default function PlanUcenja() {
 
   /* ─── Draft helpers (OAuth pending restore) ─────── */
   const buildPendingDraft = (type = planMode) => ({
-    selPredmeti,
+    izbor,
+    satiPoTemi,
     satiTjedno,
     planMode: type,
     tjednaDoMature: tjednaPlana,
@@ -205,10 +229,12 @@ export default function PlanUcenja() {
     const { planId, error } = await savePlan({
       userId: user?.id,
       selectedSubjects,
+      satiPoTemi,
       satiTjedno,
       tjednaDoMature: tjednaPlana,
       planType: type,
     })
+    if (!error) spremiIzbor(user.id, izbor)
     if (error) {
       setSaveError({ tekst: 'Plan nije spremljen. Provjeri vezu i pokušaj ponovno.' })
     } else {
@@ -250,9 +276,11 @@ export default function PlanUcenja() {
   if (!restoreConsumed && pendingRestore && pendingRestore !== appliedRestore) {
     setAppliedRestore(pendingRestore)
     const draft = pendingRestore.draft
-    if (draft?.selPredmeti?.length) {
-      setSelPredmeti(draft.selPredmeti)
+    const vracen = izborIzSkice(draft)
+    if (vracen.length) {
+      setIzbor(vracen)
       if (typeof draft.satiTjedno === 'number') setSatiTjedno(draft.satiTjedno)
+      if (typeof draft.satiPoTemi === 'number') setSatiPoTemi(draft.satiPoTemi)
       if (draft.planMode === 'pro' || draft.planMode === 'free') setPlanMode(draft.planMode)
       setCurrentStep(4)
     }
@@ -261,7 +289,7 @@ export default function PlanUcenja() {
     if (authLoading || !user || pendingRestoreRef.current || !pendingRestore) return
     const draft = pendingRestore.draft
     const type = draft?.planMode === 'pro' ? 'pro' : 'free'
-    // Use timeout so selPredmeti state is applied before save uses selectedSubjects
+    // Use timeout so izbor state is applied before save uses selectedSubjects
     const t = setTimeout(async () => {
       if (pendingRestoreRef.current) return
       pendingRestoreRef.current = true
@@ -271,16 +299,15 @@ export default function PlanUcenja() {
         setSaveError(TREBA_STANDARD)
         return
       }
-      // Rebuild subjects from draft ids (selectedSubjects may lag one render)
-      const subjects = (draft?.selPredmeti || selPredmeti)
-        .map((id) => PREDMETI_PLAN.find((p) => p.id === id))
-        .filter(Boolean)
+      // Iz skice, jer selectedSubjects može kasniti jedan prikaz
+      const subjects = izborIzSkice(draft).map(planPredmet).filter(Boolean)
       const hours = typeof draft?.satiTjedno === 'number' ? draft.satiTjedno : satiTjedno
-      const weeksN = typeof draft?.tjednaDoMature === 'number' ? draft.tjednaDoMature : trajanjePlana(subjects)
+      const weeksN = typeof draft?.tjednaDoMature === 'number' ? draft.tjednaDoMature : trajanjePlana(predstojeci(subjects))
       if (!subjects.length) return
       const { error } = await savePlan({
         userId: user.id,
         selectedSubjects: subjects,
+        satiPoTemi: draft?.satiPoTemi ?? satiPoTemi,
         satiTjedno: hours,
         tjednaDoMature: weeksN,
         planType: type,
@@ -302,7 +329,7 @@ export default function PlanUcenja() {
   /* ─── Ambient color ────────────────────────────── */
   const ambientColor = useMemo(() => {
     if (hoveredPred) {
-      const p = PREDMETI_PLAN.find(x => x.id === hoveredPred)
+      const p = planPredmet({ id: hoveredPred })
       return p?.color || 'rgba(75,123,255,1)'
     }
     if (selectedSubjects.length > 0) return selectedSubjects[0].color
@@ -377,9 +404,9 @@ export default function PlanUcenja() {
           </h1>
 
           <p style={{ fontSize: 16, color: 'var(--muted)', lineHeight: 1.8, maxWidth: 460, margin: '0 auto 18px' }}>
-            {selPredmeti.length === 0
+            {izbor.length === 0
               ? 'Odaberi predmete, postavi tempo i generiraj raspored prilagođen tebi — u 4 koraka.'
-              : `${selPredmeti.length} predmet${selPredmeti.length === 1 ? '' : 'a'} · ${satiTjedno}h tjedno · ${tjednaPlana} ${rijecTjedan(tjednaPlana)}`}
+              : `${izbor.length} predmet${izbor.length === 1 ? '' : 'a'} · ${satiTjedno}h tjedno · ${tjednaPlana} ${rijecTjedan(tjednaPlana)}`}
           </p>
 
           {/* Trust strip — same as homepage */}
@@ -409,32 +436,38 @@ export default function PlanUcenja() {
                     />
                     <div className="plan-card-pad">
 
+                    {aktivniPlan && (
+                      <p style={{ margin: '0 0 16px', padding: '12px 14px', borderRadius: 14, fontSize: 14, lineHeight: 1.5, background: 'rgba(75,123,255,.08)', border: '1px solid rgba(75,123,255,.25)' }}>
+                        Mijenjaš svoj aktivni plan. Odrađeni tjedni i napredak ostaju, a ostatak se slaže iznova.
+                      </p>
+                    )}
+
                     {/* Selection summary bar */}
                     <div style={{
                       display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                       padding: '12px 16px', borderRadius: 16, marginBottom: 22,
-                      background: selPredmeti.length > 0
+                      background: izbor.length > 0
                         ? `linear-gradient(135deg, ${ambientColor}14, rgba(255,255,255,.02))`
                         : 'rgba(255,255,255,.02)',
-                      border: selPredmeti.length > 0
+                      border: izbor.length > 0
                         ? `1px solid ${ambientColor}30`
                         : '1px dashed rgba(255,255,255,.08)',
                       transition: 'all .4s ease',
                     }}>
-                      <div style={{ fontSize: 13, color: selPredmeti.length > 0 ? 'var(--text)' : 'var(--muted)' }}>
-                        {selPredmeti.length === 0
+                      <div style={{ fontSize: 13, color: izbor.length > 0 ? 'var(--text)' : 'var(--muted)' }}>
+                        {izbor.length === 0
                           ? 'Klikni na predmete koje polažeš →'
                           : <span>
-                              <strong style={{ fontFamily: 'var(--fh)', fontSize: 16 }}>{selPredmeti.length}</strong>
+                              <strong style={{ fontFamily: 'var(--fh)', fontSize: 16 }}>{izbor.length}</strong>
                               <span style={{ color: 'var(--muted)', fontSize: 12 }}> / {MAX_PREDMETA}</span>
-                              {' '}{selPredmeti.length === 1 ? 'predmet odabran' : 'predmeta odabrano'}
-                              {selPredmeti.length >= MAX_PREDMETA && (
+                              {' '}{izbor.length === 1 ? 'predmet odabran' : 'predmeta odabrano'}
+                              {izbor.length >= MAX_PREDMETA && (
                                 <span style={{ marginLeft: 8, fontSize: 10, fontWeight: 800, letterSpacing: '.06em', textTransform: 'uppercase', color: '#e9b446', background: 'rgba(233,180,70,.12)', border: '1px solid rgba(233,180,70,.3)', borderRadius: 999, padding: '2px 7px' }}>MAX</span>
                               )}
                             </span>
                         }
                       </div>
-                      {selPredmeti.length > 0 && (
+                      {izbor.length > 0 && (
                         <div style={{ display: 'flex', gap: 4 }}>
                           {selectedSubjects.slice(0, 5).map(p => (
                             <div key={p.id} style={{
@@ -456,10 +489,16 @@ export default function PlanUcenja() {
                     </div>
 
                     <SubjectGrid
-                      selPredmeti={selPredmeti}
-                      onToggle={togglePred}
+                      izbor={izbor}
+                      onToggle={(id) => { izborDirnut.current = true; togglePred(id) }}
+                      onRazina={postaviRazinu}
                       maxPredmeta={MAX_PREDMETA}
                     />
+                    {nedostajeRazina.length > 0 && (
+                      <p role="status" style={{ margin: '16px 0 0', fontSize: 14, color: 'var(--gold)', lineHeight: 1.5 }}>
+                        Odaberi razinu za: {nedostajeRazina.join(', ')}.
+                      </p>
+                    )}
                     </div>
                   </div>
                 )}
@@ -517,6 +556,9 @@ export default function PlanUcenja() {
                         )
                       })}
                     </div>
+
+                    <Izvedivost rezultat={stane} satiTjedno={satiTjedno} satiPoTemi={satiPoTemi} onSatiPoTemi={setSatiPoTemi} />
+                    <div style={{ height: 16 }} />
 
                     {/* Stats + intensity */}
                     <div style={{ borderRadius: 22, overflow: 'hidden', border: '1px solid rgba(75,123,255,.16)' }}>
@@ -778,6 +820,8 @@ export default function PlanUcenja() {
                         </button>
                       </div>
 
+                      <Izvedivost rezultat={stane} satiTjedno={satiTjedno} satiPoTemi={satiPoTemi} />
+
                       {/* Save error */}
                       {saveError && (
                         <div role="alert" style={{
@@ -873,7 +917,7 @@ export default function PlanUcenja() {
               <PlanSidebar
                 cardStyle={cardStyle}
                 hasPro={hasPro}
-                selPredmeti={selPredmeti}
+                selPredmeti={izbor.map((p) => p.id)}
                 satiTjedno={satiTjedno}
                 ukupnoSati={ukupnoSati}
                 selectedSubjects={selectedSubjects}

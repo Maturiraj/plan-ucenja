@@ -1,44 +1,7 @@
 // app/plan-ucenja/lib/planGenerator.js
-// Svih 24 predmeta državne mature s pravim maturalnim gradivom
-
-/* ─── Svi predmeti ─────────────────────────────── */
-export const PREDMETI_PLAN = [
-  // ── OBVEZNI ───────────────────────────────────────────────────
-  { id:'hrv',   name:'Hrvatski jezik',           sym:'HR', color:'#f87171', group:'Obvezni',        tezina:1.25 },
-  { id:'mat',   name:'Matematika A (viša)',       sym:'π',  color:'#818cf8', group:'Obvezni',        tezina:1.35, mutexGroup:'mat_razina' },
-  { id:'matb',  name:'Matematika B (niža)',       sym:'π',  color:'#a5b4fc', group:'Obvezni',        tezina:1.15, mutexGroup:'mat_razina' },
-  { id:'eng_a', name:'Engleski jezik A (viša)',   sym:'En', color:'#c084fc', group:'Strani jezici',  tezina:1.10, mutexGroup:'strani_jezik' },
-  { id:'eng_b', name:'Engleski jezik B (niža)',   sym:'En', color:'#b496f5', group:'Strani jezici',  tezina:1.05, mutexGroup:'strani_jezik' },
-  { id:'nje',   name:'Njemački jezik',            sym:'De', color:'#a78bfa', group:'Strani jezici',  tezina:1.10, mutexGroup:'strani_jezik' },
-  { id:'fra',   name:'Francuski jezik',           sym:'Fr', color:'#60a5fa', group:'Strani jezici',  tezina:1.10, mutexGroup:'strani_jezik' },
-  { id:'tal',   name:'Talijanski jezik',          sym:'It', color:'#34d399', group:'Strani jezici',  tezina:1.10, mutexGroup:'strani_jezik' },
-  { id:'spn',   name:'Španjolski jezik',          sym:'Es', color:'#fb923c', group:'Strani jezici',  tezina:1.10, mutexGroup:'strani_jezik' },
-
-  // ── PRIRODOSLOVNO-MATEMATIČKI ──────────────────────────────────
-  { id:'fiz',  name:'Fizika',               sym:'⚡', color:'#fbbf24', group:'Prirodoslovno',  tezina:1.25 },
-  { id:'kem',  name:'Kemija',               sym:'⚗', color:'#34d399', group:'Prirodoslovno',  tezina:1.20 },
-  { id:'bio',  name:'Biologija',            sym:'⊕', color:'#2dd4bf', group:'Prirodoslovno',  tezina:1.15 },
-  { id:'inf',  name:'Informatika',          sym:'⌨', color:'#818cf8', group:'Prirodoslovno',  tezina:1.10 },
-
-  // ── DRUŠTVENO-HUMANISTIČKI ─────────────────────────────────────
-  { id:'geo',  name:'Geografija',           sym:'◉', color:'#38bdf8', group:'Društveno',      tezina:1.05 },
-  { id:'pov',  name:'Povijest',             sym:'⚔', color:'#fb923c', group:'Društveno',      tezina:1.10 },
-  { id:'psi',  name:'Psihologija',          sym:'🧠', color:'#c084fc', group:'Društveno',      tezina:1.05 },
-  { id:'soc',  name:'Sociologija',          sym:'⚖', color:'#e9b446', group:'Društveno',      tezina:1.00 },
-  { id:'fil',  name:'Filozofija',           sym:'φ',  color:'#94a3b8', group:'Društveno',      tezina:1.05 },
-  { id:'log',  name:'Logika',               sym:'∴', color:'#7dd3fc', group:'Društveno',      tezina:1.05 },
-  { id:'pig',  name:'Politika i gospodarstvo', sym:'🏛', color:'#fda4af', group:'Društveno',   tezina:1.00 },
-  { id:'vje',  name:'Vjeronauk',            sym:'✝', color:'#d4b483', group:'Društveno',      tezina:1.00 },
-  { id:'eti',  name:'Etika',                sym:'◈', color:'#86efac', group:'Društveno',      tezina:1.00 },
-
-  // ── UMJETNIČKI ─────────────────────────────────────────────────
-  { id:'gla',  name:'Glazbena umjetnost',   sym:'♪', color:'#f9a8d4', group:'Umjetnički',     tezina:1.05 },
-  { id:'lik',  name:'Likovna umjetnost',    sym:'🎨', color:'#fdba74', group:'Umjetnički',     tezina:1.05 },
-
-  // ── KLASIČNI JEZICI ────────────────────────────────────────────
-  { id:'lat',  name:'Latinski jezik',       sym:'Ⅼ', color:'#a8a29e', group:'Klasični jezici', tezina:1.15 },
-  { id:'grk',  name:'Grčki jezik',          sym:'Ω', color:'#9ca3af', group:'Klasični jezici', tezina:1.15 },
-]
+// Gradivo po predmetu i izrada tjednog plana
+import { RAZMAK, RAZMAK_DODATNOG } from './predmeti'
+import { rasporedi } from './raspored'
 
 /* ─── Tjedni sadržaj — izveden iz SKRIPTE ─────── */
 // Svaka tema je oblikovana kao "Poglavlje — Tema" za jasnoću u planu
@@ -352,96 +315,123 @@ export const TJEDNI_SADRZAJ = {
 
 /* ─── Generatori plana ─────────────────────────── */
 
-// Predmeti kojima ispit još nije prošao u zadanom tjednu. `ispiti` je { [id]: tjedan }
-// (vidi rokovi.js); bez njega su svi predmeti u igri cijelo vrijeme.
-function preostali(predmeti, ispiti, tjedan) {
-  const rezultat = predmeti.filter((p) => !ispiti?.[p.id] || ispiti[p.id] >= tjedan)
+/** Teme predmeta; razine bez vlastitog popisa dijele popis predmeta. */
+export function temePredmeta(predmet) {
+  return TJEDNI_SADRZAJ[predmet.id] || TJEDNI_SADRZAJ[predmet.predmet] || ['Osnove', 'Napredne teme', 'Ponavljanje i vježba']
+}
+
+// Svaki četvrti tjedan je ponavljanje, pa u njemu nema novih tema.
+const jePonavljanje = (tjedan) => tjedan % 4 === 0
+const jeProPosebno = (tjedan) => tjedan % 4 === 0 || tjedan % 6 === 0
+
+function pripremi(predmeti, tjedana, ispiti, odradeno) {
+  return predmeti.map((p) => ({
+    ...p,
+    tezina: p.tezina || 1,
+    teme: temePredmeta(p).filter((tema) => !odradeno.some((o) => o.predmet === (p.predmet ?? p.id) && o.tema === tema)),
+    kraj: ispiti?.[p.id] ?? tjedana + 1,
+  }))
+}
+
+function preostali(predmeti, tjedan) {
+  const rezultat = predmeti.filter((p) => p.kraj >= tjedan)
   return rezultat.length ? rezultat : predmeti
 }
 
-export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null) {
+// Kad su sve teme raspoređene, tjedan ide na ponavljanje predmeta kojemu ispit još nije prošao.
+function obnova(predmeti, tjedan, poTjednu) {
+  const uIgri = preostali(predmeti, tjedan)
+  const predmet = uIgri[tjedan % uIgri.length]
+  const teme = temePredmeta(predmet)
+  const od = Math.floor(tjedan / uIgri.length) % teme.length
+  return { predmet, teme: Array.from({ length: Math.min(poTjednu, teme.length) }, (_, i) => teme[(od + i) % teme.length]) }
+}
+
+function opisTjedna(dijelovi) {
+  const [glavni, ...ostali] = dijelovi
+  return [...glavni.teme, ...ostali.map((d) => `Uz to ${d.predmet.name}: ${d.teme.join(RAZMAK_DODATNOG)}`)].join(RAZMAK)
+}
+
+/**
+ * Stane li gradivo svih predmeta u zadane sate prije ispita?
+ * `potrebnoSati` je najmanji tjedni broj sati (do 20) uz koji stane, ili null.
+ */
+export function izvedivost(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], pro = false, satiPoTemi = undefined) {
+  const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
+  const poseban = pro ? jeProPosebno : jePonavljanje
+  const nestalo = (sati) => rasporedi(predmeti, weeks, sati, poseban, satiPoTemi).nestalo
+  const visak = nestalo(satiTjedno)
+  let potrebnoSati = null
+  if (visak.length) for (let sati = satiTjedno + 1; sati <= 20 && !potrebnoSati; sati++) if (!nestalo(sati).length) potrebnoSati = sati
+  const ukupno = predmeti.reduce((zbroj, p) => zbroj + p.teme.length, 0)
+  return { stane: !visak.length, ukupno, rasporedeno: ukupno - visak.reduce((z, p) => z + p.tema, 0), visak, potrebnoSati }
+}
+
+export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], satiPoTemi = undefined) {
   if (!selectedSubjects.length) return []
+  const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
+  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jePonavljanje, satiPoTemi)
 
-  const baseHours = Math.max(1, Math.round(satiTjedno / Math.min(selectedSubjects.length, 3)))
-
-  return Array.from({ length: weeks }, (_, index) => {
-    const uIgri       = preostali(selectedSubjects, ispiti, index + 1)
-    const predmet     = uIgri[index % uIgri.length]
-    const teme        = TJEDNI_SADRZAJ[predmet.id] || ['Osnove', 'Napredne teme', 'Ponavljanje i vježba']
-    const tema        = teme[index % teme.length]
-    const repeatWeek  = (index + 1) % 4 === 0
-    const examWeek    = (index + 1) % 8 === 0
-
+  return raspored.map((dijelovi, index) => {
+    const tjedan = index + 1
+    if (jePonavljanje(tjedan)) {
+      const examWeek = tjedan % 8 === 0
+      return {
+        tjedan, predmetId: 'Svi predmeti', predmet: 'Svi predmeti', sym: '🔁', color: '#e9b446',
+        tema: examWeek ? 'Simulacija ispita + analiza pogrešaka' : 'Ponavljanje prethodnih cjelina i kratka samoprovjera',
+        sati: satiTjedno,
+        note: examWeek
+          ? 'Riješi zadatke pod vremenom i zapiši 3 najveće slabe točke.'
+          : 'Lagano konsolidiraj gradivo prije prelaska na nove teme.',
+      }
+    }
+    const obnavlja = !dijelovi.length
+    const sadrzaj = obnavlja ? [obnova(predmeti, tjedan, 2)] : dijelovi
+    const { predmet } = sadrzaj[0]
     return {
-      tjedan:  index + 1,
-      predmetId: repeatWeek ? 'Svi predmeti' : predmet.id,
-      predmet: repeatWeek ? 'Svi predmeti' : predmet.name,
-      sym:     repeatWeek ? '🔁' : predmet.sym,
-      color:   repeatWeek ? '#e9b446' : predmet.color,
-      tema: examWeek
-        ? 'Simulacija ispita + analiza pogrešaka'
-        : repeatWeek
-        ? 'Ponavljanje prethodnih cjelina i kratka samoprovjera'
-        : tema,
-      sati: repeatWeek ? Math.max(baseHours, Math.round(satiTjedno * 0.8)) : baseHours,
-      note: examWeek
-        ? 'Riješi zadatke pod vremenom i zapiši 3 najveće slabe točke.'
-        : repeatWeek
-        ? 'Lagano konsolidiraj gradivo prije prelaska na nove teme.'
+      tjedan, predmetId: predmet.id, predmet: predmet.name, sym: predmet.sym, color: predmet.color,
+      tema: obnavlja ? `Obnova: ${opisTjedna(sadrzaj)}` : opisTjedna(sadrzaj),
+      sati: satiTjedno,
+      note: obnavlja
+        ? 'Sve teme su raspoređene. Ponovi gradivo i riješi zadatke bez pomoći.'
         : 'Fokus na razumijevanje gradiva, zatim kratko aktivno ponavljanje.',
     }
   })
 }
 
-export function buildProPlan(selectedSubjects, satiTjedno, weeks, ispiti = null) {
+export function buildProPlan(selectedSubjects, satiTjedno, weeks, ispiti = null, odradeno = [], satiPoTemi = undefined) {
   if (!selectedSubjects.length) return []
+  const predmeti = pripremi(selectedSubjects, weeks, ispiti, odradeno)
+  const poTezini = [...predmeti].sort((a, b) => b.tezina - a.tezina)
+  const { raspored } = rasporedi(predmeti, weeks, satiTjedno, jeProPosebno, satiPoTemi)
 
-  const poTezini = [...selectedSubjects].sort((a, b) => (b.tezina || 1) - (a.tezina || 1))
+  return raspored.map((dijelovi, index) => {
+    const tjedan = index + 1
+    const isExamWeek = tjedan % 6 === 0
+    const [najtezi, drugi = najtezi] = preostali(poTezini, tjedan)
 
-  const baseHours = Math.max(1, Math.round(satiTjedno / Math.min(selectedSubjects.length, 3)))
-
-  return Array.from({ length: weeks }, (_, index) => {
-    const week              = index + 1
-    const isAdjustmentWeek  = week % 4 === 0
-    const isExamWeek        = week % 6 === 0
-
-    const weighted  = preostali(poTezini, ispiti, week)
-    const hardest   = weighted[0]
-    const second    = weighted[1] || weighted[0]
-    const easiest   = weighted[weighted.length - 1]
-    // Težinski queue — teži predmeti se pojavljuju više puta
-    const queue = weighted.flatMap(s => Array(Math.max(1, Math.round((s.tezina || 1) * 2))).fill(s))
-
-    const predmet = isExamWeek
-      ? hardest
-      : isAdjustmentWeek
-      ? second
-      : queue[index % queue.length]
-
-    const teme      = TJEDNI_SADRZAJ[predmet.id] || ['Osnove', 'Napredne teme', 'Vježba']
-    const temaIndex = Math.min(index % teme.length, teme.length - 1)
-    const baseTema  = teme[temaIndex]
-    const hoursBoost = predmet.id === hardest.id ? 2 : predmet.id === second.id ? 1 : 0
-
+    if (jeProPosebno(tjedan)) {
+      const predmet = isExamWeek ? najtezi : drugi
+      const teme = temePredmeta(predmet)
+      const tema = teme[index % teme.length]
+      return {
+        tjedan, predmetId: predmet.id, sym: predmet.sym, color: predmet.color, sati: satiTjedno,
+        predmet: isExamWeek ? predmet.name : `${predmet.name} + korekcija`,
+        tema: isExamWeek ? `Mini simulacija ispita i provjera: ${tema}` : `Analiza slabih točaka: ${tema}`,
+        note: isExamWeek
+          ? `Rana provjera za ${predmet.name}: riješi ispit pod vremenom i zapiši pogreške.`
+          : 'Vrati se na teme koje su ti išle slabije prije nego kreneš dalje.',
+      }
+    }
+    const obnavlja = !dijelovi.length
+    const sadrzaj = obnavlja ? [obnova(predmeti, tjedan, 2)] : dijelovi
+    const { predmet } = sadrzaj[0]
     return {
-      tjedan:  week,
-      predmetId: predmet.id,
-      predmet: isAdjustmentWeek ? `${predmet.name} + korekcija` : predmet.name,
-      sym:     predmet.sym,
-      color:   predmet.color,
-      tema: isExamWeek
-        ? `${baseTema} — mini simulacija ispita`
-        : isAdjustmentWeek
-        ? `${baseTema} — analiza slabih točaka`
-        : `${baseTema} — prioritetni fokus`,
-      sati: Math.min(satiTjedno, baseHours + hoursBoost),
-      note: isExamWeek
-        ? `PRO ubacuje ranu provjeru za ${hardest.name.toLowerCase()} i prilagodbu daljnjeg rasporeda.`
-        : isAdjustmentWeek
-        ? 'PRO vraća temu ranije nego u klasičnom planu kako bi učvrstio slabije točke.'
-        : predmet.id === easiest.id
-        ? 'Lakši blok ostavlja prostor da energiju sačuvaš za teže cjeline.'
-        : 'PRO daje više fokusa težim cjelinama i češće aktivno testiranje.',
+      tjedan, predmetId: predmet.id, predmet: predmet.name, sym: predmet.sym, color: predmet.color, sati: satiTjedno,
+      tema: obnavlja ? `Obnova: ${opisTjedna(sadrzaj)}` : opisTjedna(sadrzaj),
+      note: obnavlja
+        ? 'Sve teme su raspoređene. Ponovi gradivo i riješi zadatke bez pomoći.'
+        : 'Prednost ima predmet kojemu do ispita ostaje najviše gradiva.',
     }
   })
 }

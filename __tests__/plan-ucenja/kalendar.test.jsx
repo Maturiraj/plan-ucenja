@@ -21,7 +21,7 @@ vi.mock('@/lib/supabase/client', () => ({
       const p = { tablica, radnja: 'select', filtri: {} }
       const odgovor = () => {
         if (p.radnja !== 'select') baza.pozivi.push(p)
-        return { data: baza.tablice[tablica] ?? null, error: p.radnja === 'update' ? baza.greska : null }
+        return { data: p.radnja === 'update' && baza.bezPogotka ? [] : baza.tablice[tablica] ?? null, error: p.radnja === 'update' ? baza.greska : null }
       }
       const upit = {
         select: () => upit, order: () => upit, limit: () => upit, gte: () => upit,
@@ -90,6 +90,15 @@ describe('odznačavanje tjedna', () => {
     expect(baza.pozivi.some(p => p.tablica === 'progress_log')).toBe(false)
     expect(screen.getByText('poništi')).toBeTruthy()
     expect(screen.getByText('Promjena nije spremljena. Pokušaj ponovno.')).toBeTruthy()
+  })
+
+  it('tjedan iz zastarjele kartice se ne bilježi kao odrađen', async () => {
+    baza.bezPogotka = true
+    await act(async () => { render(<PlanDashboard />) })
+    await act(async () => { fireEvent.click(screen.getByText('poništi')) })
+    baza.bezPogotka = false
+    expect(baza.pozivi.some(p => p.tablica === 'progress_log')).toBe(false)
+    expect(screen.getByText(/Plan je u međuvremenu promijenjen/)).toBeTruthy()
   })
 
   it('i besplatni korisnik vidi streak, a predviđanje ostaje PRO', async () => {

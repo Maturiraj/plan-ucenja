@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/lib/hooks/useAuth', () => ({ useAuth: () => ({ user: state.user, loading: state.loading, isPaid: state.isPaid, isPro: false }) }));
 vi.mock('@/lib/hooks/useSavePlan', () => ({ useSavePlan: () => ({ savePlan: state.savePlan, saving: false }) }));
 vi.mock('@/lib/hooks/usePageTracking', () => ({ usePageTracking: vi.fn() }));
-vi.mock('@/app/plan-ucenja/lib/planGenerator', () => ({ PREDMETI_PLAN: [{ id: 'hrv', name: 'Hrvatski', group: 'Obvezni', color: '#123456' }], buildFreePlan: () => [], buildProPlan: () => [] }));
+vi.mock('@/app/plan-ucenja/lib/planGenerator', () => ({ PREDMETI_PLAN: [{ id: 'hrv', name: 'Hrvatski', group: 'Obvezni', color: '#123456' }], buildFreePlan: () => [], buildProPlan: () => [], izvedivost: () => ({ stane: true, ukupno: 0, rasporedeno: 0, visak: [], potrebnoSati: null }) }));
 vi.mock('@/app/plan-ucenja/components/StepIndicator', () => ({ default: () => null }));
 vi.mock('@/app/plan-ucenja/components/SectionTitle', () => ({ default: () => null }));
 vi.mock('@/app/plan-ucenja/components/SubjectGrid', () => ({ default: () => null }));

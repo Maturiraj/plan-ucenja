@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNextMaturaDate } from '@/lib/dashboard/helpers'
-import { buildFreePlan, buildProPlan, PREDMETI_PLAN } from '@/app/plan-ucenja/lib/planGenerator'
+import { buildFreePlan, buildProPlan } from '@/app/plan-ucenja/lib/planGenerator'
+import { PREDMETI_PLAN } from '@/app/plan-ucenja/lib/predmeti'
 import { isoDatum, prviIspit, rijecTjedan, tjedniIspita, trajanjePlana } from '@/app/plan-ucenja/lib/rokovi'
 import { analyzeplan } from '@/lib/hooks/useAdaptivePlan'
 import { useSavePlan } from '@/lib/hooks/useSavePlan'
@@ -13,6 +14,7 @@ vi.mock('@/lib/supabase/client', () => ({
       const upit = {
         update: () => upit, eq: () => upit, select: () => upit,
         insert: (redak) => { upisi.push({ tablica, redak }); return upit },
+        order: () => upit, limit: () => upit, maybeSingle: async () => ({ data: null, error: null }),
         single: async () => ({ data: { id: 'plan' }, error: null }),
         then: (gotovo) => gotovo({ error: null }),
       }

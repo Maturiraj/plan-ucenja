@@ -8,6 +8,7 @@ import AdaptiveToastContainer from './components/AdaptiveToast'
 import { analyzeplan, applyAdaptiveChanges } from '@/lib/hooks/useAdaptivePlan'
 import { isoDatum, prviIspit } from '../lib/rokovi'
 import { kalendarPlana } from '../lib/kalendar'
+import { tjedniPredmeta } from '../lib/predmeti'
 import { useDijalog } from '../lib/useDijalog'
 import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
 import { nizDana } from '@/lib/dashboard/niz'
@@ -125,7 +126,7 @@ export default function DashboardPage() {
         .select('*')
         .eq('plan_id', planData.id)
         .order('week_num', { ascending: true })
-      setWeeks(weeksData || [])
+      setWeeks(tjedniPredmeta(weeksData || [], planData.subjects))
 
       // Progress log (zadnjih 90 dana)
       const from = new Date()
@@ -165,14 +166,17 @@ export default function DashboardPage() {
         : w
     ))
 
-    const { error: weekError } = await supabase
+    let upit = supabase
       .from('plan_weeks')
       .update({ completed: newCompleted, completed_at: newCompleted ? now : null })
       .eq('id', week.id)
+    if (week.topic) upit = upit.eq('topic', week.topic)
+    const { data: promijenjeno, error: weekError } = await upit.select('id')
 
-    if (weekError) {
+    // Bez pogođenog retka plan je u međuvremenu izmijenjen, npr. u drugoj kartici.
+    if (weekError || !promijenjeno?.length) {
       setWeeks(prev => prev.map(w => (w.id === week.id ? week : w)))
-      addToast('Promjena nije spremljena. Pokušaj ponovno.', 'warning')
+      addToast(weekError ? 'Promjena nije spremljena. Pokušaj ponovno.' : 'Plan je u međuvremenu promijenjen. Osvježi stranicu pa označi tjedan.', 'warning')
       setTogglingId(null)
       return
     }
@@ -208,7 +212,7 @@ export default function DashboardPage() {
         .order('week_num', { ascending: true })
 
       if (freshWeeks) {
-        const updatedWeeks = freshWeeks.map(w =>
+        const updatedWeeks = tjedniPredmeta(freshWeeks, plan.subjects).map(w =>
           w.id === week.id ? { ...w, completed: true, completed_at: now } : w
         )
 
@@ -220,8 +224,7 @@ export default function DashboardPage() {
         })
 
         // Primijeni adaptivne promjene (remedijalni tjedni + prilagodba sati)
-        const hasChanges = analysis.remedialsNeeded.length > 0 ||
-          analysis.adjustedHours !== plan.hours_per_week
+        const hasChanges = analysis.remedialsNeeded.length > 0
 
         if (hasChanges) {
           const changes = await applyAdaptiveChanges({
@@ -242,7 +245,7 @@ export default function DashboardPage() {
             .select('*')
             .eq('plan_id', plan.id)
             .order('week_num', { ascending: true })
-          if (newWeeks) setWeeks(newWeeks)
+          if (newWeeks) setWeeks(tjedniPredmeta(newWeeks, plan.subjects))
         } else if (analysis.status === 'on_track') {
           addToast('✅ Odlično! Na si putu prema planu.', 'success')
         }
@@ -519,7 +522,7 @@ export default function DashboardPage() {
             </div>
             <div style={{ display: 'flex', gap: 8, paddingTop: 4 }}>
               <button onClick={() => router.push('/plan-ucenja')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(255,255,255,.08)', background: 'rgba(255,255,255,.04)', color: 'var(--muted)', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--fb)', transition: 'all .15s' }}>
-                <span style={{ fontSize: 12 }}>↺</span> Regeneriraj
+                <span style={{ fontSize: 12 }}>✎</span> Promijeni predmete i sate
               </button>
               <button onClick={() => router.push('/ai-profesor')} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg,var(--blue),var(--violet))', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer', fontFamily: 'var(--fb)', boxShadow: '0 4px 14px rgba(75,123,255,.3)' }}>
                 <span>✦</span> AI Profesor

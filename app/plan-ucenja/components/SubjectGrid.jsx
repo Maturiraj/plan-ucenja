@@ -1,6 +1,6 @@
 'use client'
 import React from 'react';
-import { PREDMETI_PLAN } from '../lib/planGenerator';
+import { KATALOG, planPredmet } from '../lib/predmeti';
 
 /* ── Težina: broj → string tag ───────────────────────────── */
 function tezinaTag(t) {
@@ -25,6 +25,7 @@ const GROUP_ORDER = [
   'Društveno',
   'Umjetnički',
   'Klasični jezici',
+  'Ostali izborni',
 ];
 
 /* ── CSS ─────────────────────────────────────────────────── */
@@ -123,19 +124,36 @@ const GRID_CSS = `
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
     gap: 8px;
   }
+  .sg-stupac { display: flex; flex-direction: column; gap: 6px; }
+  .sg-stupac .sg-card { flex: 1; }
+  .sg-razine { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .sg-razine button {
+    min-height: 44px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.14);
+    background: rgba(255,255,255,.03);
+    color: var(--muted);
+    font-family: var(--fb);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
   @media (max-width: 480px) {
     .sg-grid { grid-template-columns: 1fr 1fr; }
   }
 `;
 
 /* ── Kartica predmeta ────────────────────────────────────── */
-function SubjectCard({ predmet, selected, disabled, onToggle, disabledTitle }) {
-  const tag = tezinaTag(predmet.tezina);
+function SubjectCard({ predmet, selected, razina, disabled, onToggle, onRazina, disabledTitle }) {
+  const tag = tezinaTag(planPredmet({ id: predmet.id, razina }).tezina);
   const t = TEZINA[tag];
   const c = predmet.color;
 
   return (
+    <div className="sg-stupac">
     <button
+      type="button"
+      aria-pressed={selected}
       className={`sg-card${selected ? ' sel' : ''}`}
       onClick={() => !disabled && onToggle(predmet.id)}
       disabled={disabled}
@@ -177,20 +195,31 @@ function SubjectCard({ predmet, selected, disabled, onToggle, disabledTitle }) {
         {t.label}
       </div>
     </button>
+      {selected && predmet.razine.length > 0 && (
+        <div className="sg-razine" role="group" aria-label={`Razina: ${predmet.name}`}>
+          {predmet.razine.map(r => (
+            <button key={r} type="button" aria-pressed={razina === r} onClick={() => onRazina(predmet.id, r)}
+              style={razina === r ? { background: c + '26', borderColor: c + '88', color: 'var(--text)' } : {}}>
+              {r} · {r === 'A' ? 'viša' : 'niža'}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
 /* ── Glavni komponent ────────────────────────────────────── */
-export default function SubjectGrid({ selPredmeti = [], onToggle, maxPredmeta = 9 }) {
-  const selectedSet = new Set(selPredmeti);
-  const limitReached = selPredmeti.length >= maxPredmeta;
+export default function SubjectGrid({ izbor = [], onToggle, onRazina, maxPredmeta = 9 }) {
+  const odabrani = new Map(izbor.map(p => [p.id, p]));
+  const limitReached = izbor.length >= maxPredmeta;
 
   return (
     <>
       <style>{GRID_CSS}</style>
 
       {GROUP_ORDER.map(groupName => {
-        const preds = PREDMETI_PLAN.filter(p => p.group === groupName);
+        const preds = KATALOG.filter(p => p.group === groupName);
         if (!preds.length) return null;
         return (
           <div key={groupName}>
@@ -198,31 +227,18 @@ export default function SubjectGrid({ selPredmeti = [], onToggle, maxPredmeta = 
               <span>{groupName}</span>
             </div>
             <div className="sg-grid">
-              {preds.map(p => {
-                const sel = selectedSet.has(p.id);
-                const mutexConflict = !sel && p.mutexGroup &&
-                  selPredmeti.some(x => {
-                    const other = PREDMETI_PLAN.find(q => q.id === x);
-                    return other?.mutexGroup === p.mutexGroup;
-                  });
-                const isDisabled = !sel && (limitReached || mutexConflict);
-                const disabledTitle = mutexConflict
-                  ? p.mutexGroup === 'mat_razina'
-                    ? 'Možeš odabrati samo jednu razinu matematike'
-                    : 'Možeš odabrati samo jedan strani jezik'
-                  : `Maksimalno ${maxPredmeta} predmeta`;
-
-                return (
-                  <SubjectCard
-                    key={p.id}
-                    predmet={p}
-                    selected={sel}
-                    disabled={isDisabled}
-                    disabledTitle={disabledTitle}
-                    onToggle={onToggle}
-                  />
-                );
-              })}
+              {preds.map(p => (
+                <SubjectCard
+                  key={p.id}
+                  predmet={p}
+                  selected={odabrani.has(p.id)}
+                  razina={odabrani.get(p.id)?.razina ?? null}
+                  disabled={!odabrani.has(p.id) && limitReached}
+                  disabledTitle={`Maksimalno ${maxPredmeta} predmeta`}
+                  onToggle={onToggle}
+                  onRazina={onRazina}
+                />
+              ))}
             </div>
           </div>
         );
