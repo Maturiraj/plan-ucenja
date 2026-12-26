@@ -76,6 +76,7 @@ export default function DashboardPage() {
   const [plan,        setPlan]        = useState(null)
   const [weeks,       setWeeks]       = useState([])
   const [progressLog, setProgressLog] = useState([])
+  const [daniIspita,  setDaniIspita]  = useState([])
   const [loading,     setLoading]     = useState(true)
   const [activeTab,   setActiveTab]   = useState('tjedni')  // 'tjedni' | 'predmeti' | 'heatmapa'
   const [selectedDay,  setSelectedDay]  = useState(null)
@@ -133,6 +134,14 @@ export default function DashboardPage() {
         .eq('user_id', user.id)
         .gte('logged_date', isoDatum(from))
       setProgressLog(logData || [])
+
+      // Dani s riješenim ispitom: ulaze u niz dana učenja.
+      const { data: simData } = await supabase
+        .from('sim_progress')
+        .select('created_at')
+        .eq('user_id', user.id)
+        .gte('created_at', from.toISOString())
+      setDaniIspita((simData || []).map(s => isoDatum(new Date(s.created_at))))
 
       setLoading(false)
     }
@@ -292,17 +301,19 @@ export default function DashboardPage() {
     const projectedTotal = completed + ratePerDay * daysLeft
     const projectedPct   = Math.min(100, Math.round((projectedTotal / total) * 100))
 
-    // Streak: koliko dana za redom ima progress log
-    const logDates = new Set(progressLog.map(l => l.logged_date))
+    // Streak: dani za redom s unosom u planu ili s riješenim ispitom
+    const logDates = new Set([...progressLog.map(l => l.logged_date), ...daniIspita])
     let streak = 0
     const d = new Date()
+    // Niz traje do kraja dana: dok danas još nema učenja, broji se do jučer.
+    if (!logDates.has(isoDatum(d))) d.setDate(d.getDate() - 1)
     while (logDates.has(isoDatum(d))) {
       streak++
       d.setDate(d.getDate() - 1)
     }
 
     return { total, completed, pct, bySubject, projectedPct, streak, daysLeft }
-  }, [weeks, progressLog, plan])
+  }, [weeks, progressLog, daniIspita, plan])
 
   /* ─── New user detection ───────────────────────── */
   // Novi korisnik = nema dnevnih logova I nema označenih tjedana
@@ -552,7 +563,7 @@ export default function DashboardPage() {
             <div style={{ ...card, padding: '16px 18px', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: -20, right: -20, width: 70, height: 70, borderRadius: '50%', background: 'rgba(251,191,36,.08)', filter: 'blur(20px)', pointerEvents: 'none' }} />
               <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
-              <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: stats?.streak > 0 ? 'var(--gold)' : 'var(--muted)', lineHeight: 1, marginBottom: 3 }}>{isNewUser ? '—' : stats?.streak || 0}</div>
+              <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: stats?.streak > 0 ? 'var(--gold)' : 'var(--muted)', lineHeight: 1, marginBottom: 3 }}>{stats?.streak || (isNewUser ? '—' : 0)}</div>
               <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{stats?.streak === 0 ? 'Nema streaka' : 'dana za redom'}</div>
             </div>
 

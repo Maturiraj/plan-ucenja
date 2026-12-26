@@ -98,4 +98,19 @@ describe('odznačavanje tjedna', () => {
     expect(screen.queryByText('Povećaj tempo', { exact: false })).toBeNull()
     expect(screen.queryByText('Cilj:', { exact: false })).toBeNull()
   })
+
+  it('riješen ispit produljuje streak, a jučerašnji niz vrijedi do kraja dana', async () => {
+    baza.tablice.progress_log = [{ id: 'l1', week_id: 'w1', logged_date: '2027-01-11', hours_spent: 3 }]
+    baza.tablice.sim_progress = [{ created_at: new Date(2027, 0, 12, 20).toISOString() }]
+    await act(async () => { render(<PlanDashboard />) })
+    expect(screen.getByText('dana za redom').previousSibling.textContent).toBe('2')
+  })
+
+  it('ispit se broji i u planu bez ijednog označenog tjedna', async () => {
+    baza.tablice.plan_weeks = TJEDNI.map(t => ({ ...t, completed: false }))
+    baza.tablice.progress_log = []
+    baza.tablice.sim_progress = [{ created_at: new Date(2027, 0, 13, 9).toISOString() }]
+    await act(async () => { render(<PlanDashboard />) })
+    expect(screen.getByText('dana za redom').previousSibling.textContent).toBe('1')
+  })
 })
