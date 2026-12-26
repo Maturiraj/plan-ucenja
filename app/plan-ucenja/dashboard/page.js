@@ -6,7 +6,8 @@ import { useAuth } from '@/lib/hooks/useAuth'
 import DailyLogWidget from './components/DailyLogWidget'
 import AdaptiveToastContainer from './components/AdaptiveToast'
 import { analyzeplan, applyAdaptiveChanges } from '@/lib/hooks/useAdaptivePlan'
-import { MATURA_DATE, getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
+import { prviIspit } from '../lib/rokovi'
+import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
 import ProBlur from '@/components/dashboard/ProBlur'
 
 /* ─── New layout helpers ───────────────────────────────────── */
@@ -277,7 +278,7 @@ export default function DashboardPage() {
       ? Math.max(1, Math.ceil((new Date() - new Date(plan.created_at)) / (1000 * 60 * 60 * 24)))
       : 1
     const ratePerDay     = completed / daysElapsed
-    const daysLeft       = daysUntil(MATURA_DATE)
+    const daysLeft       = daysUntil(prviIspit(plan?.subjects))
     const projectedTotal = completed + ratePerDay * daysLeft
     const projectedPct   = Math.min(100, Math.round((projectedTotal / total) * 100))
 
@@ -407,8 +408,9 @@ export default function DashboardPage() {
     </div>
   )
 
-  const danaDoMature   = daysUntil(MATURA_DATE)
-  const tjednaDoMature = weeksUntil(MATURA_DATE)
+  const ispit          = prviIspit(plan.subjects)
+  const danaDoMature   = daysUntil(ispit)
+  const tjednaDoMature = weeksUntil(ispit)
   const firstName = user?.user_metadata?.full_name?.split(' ')[0] || 'Maturante'
 
   return (

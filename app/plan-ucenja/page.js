@@ -12,6 +12,7 @@ import SavePlanModal from './components/SavePlanModal'
 import CelebrationSplash from './components/CelebrationSplash'
 import ProUpsellModal from './components/ProUpsellModal'
 import { buildFreePlan, buildProPlan, PREDMETI_PLAN } from './lib/planGenerator'
+import { rijecTjedan, tjedniIspita, trajanjePlana } from './lib/rokovi'
 import { useAuth } from '@/lib/hooks/useAuth'
 import { useSavePlan } from '@/lib/hooks/useSavePlan'
 import { canAccess } from '@/lib/entitlements'
@@ -98,19 +99,25 @@ export default function PlanUcenja() {
     () => selPredmeti.map((id) => PREDMETI_PLAN.find((p) => p.id === id)).filter(Boolean),
     [selPredmeti]
   )
-  const ukupnoSati = satiTjedno * tjednaDoMature
+  // Plan traje do zadnjeg ispita odabranih predmeta, ne do početka roka.
+  const tjednaPlana = useMemo(
+    () => (selectedSubjects.length ? trajanjePlana(selectedSubjects) : tjednaDoMature),
+    [selectedSubjects, tjednaDoMature]
+  )
+  const ispiti = useMemo(() => tjedniIspita(selectedSubjects), [selectedSubjects])
+  const ukupnoSati = satiTjedno * tjednaPlana
 
   const previewPlan = useMemo(
     () => buildFreePlan(selectedSubjects, satiTjedno, Math.min(4, Math.max(1, selectedSubjects.length || 1))),
     [selectedSubjects, satiTjedno]
   )
   const freePlan = useMemo(
-    () => buildFreePlan(selectedSubjects, satiTjedno, Math.min(tjednaDoMature, 10)),
-    [selectedSubjects, satiTjedno, tjednaDoMature]
+    () => buildFreePlan(selectedSubjects, satiTjedno, Math.min(tjednaPlana, 10), ispiti),
+    [selectedSubjects, satiTjedno, tjednaPlana, ispiti]
   )
   const proPlan = useMemo(
-    () => buildProPlan(selectedSubjects, satiTjedno, Math.min(tjednaDoMature, 10)),
-    [selectedSubjects, satiTjedno, tjednaDoMature]
+    () => buildProPlan(selectedSubjects, satiTjedno, Math.min(tjednaPlana, 10), ispiti),
+    [selectedSubjects, satiTjedno, tjednaPlana, ispiti]
   )
   const displayedPlan = planMode === 'pro' ? proPlan : freePlan
 
@@ -164,7 +171,7 @@ export default function PlanUcenja() {
     selPredmeti,
     satiTjedno,
     planMode: type,
-    tjednaDoMature,
+    tjednaDoMature: tjednaPlana,
   })
 
   const persistPendingDraft = (type = planMode) => {
@@ -187,15 +194,11 @@ export default function PlanUcenja() {
       setSaveError('Spremanje plana zahtijeva Standard plan (9,99 €/mj). Nadogradi na /pro?plan=starter&from=plan-save')
       return
     }
-    const weeks = type === 'pro'
-      ? buildProPlan(selectedSubjects, satiTjedno, Math.min(tjednaDoMature, 20))
-      : buildFreePlan(selectedSubjects, satiTjedno, Math.min(tjednaDoMature, 20))
-
     const { planId, error } = await savePlan({
       userId: user?.id,
       selectedSubjects,
       satiTjedno,
-      tjednaDoMature,
+      tjednaDoMature: tjednaPlana,
       planType: type,
     })
     if (error) {
@@ -203,7 +206,7 @@ export default function PlanUcenja() {
     } else {
       setSaveSuccess(true)
       setSavedPlanType(type)
-      setSavedTotalWeeks(weeks.length)
+      setSavedTotalWeeks(tjednaPlana)
       setShowCelebration(true)
       try {
         localStorage.removeItem('maturiraj_pending_save')
@@ -265,7 +268,7 @@ export default function PlanUcenja() {
         .map((id) => PREDMETI_PLAN.find((p) => p.id === id))
         .filter(Boolean)
       const hours = typeof draft?.satiTjedno === 'number' ? draft.satiTjedno : satiTjedno
-      const weeksN = typeof draft?.tjednaDoMature === 'number' ? draft.tjednaDoMature : tjednaDoMature
+      const weeksN = typeof draft?.tjednaDoMature === 'number' ? draft.tjednaDoMature : trajanjePlana(subjects)
       if (!subjects.length) return
       const { error } = await savePlan({
         userId: user.id,
@@ -278,12 +281,9 @@ export default function PlanUcenja() {
       if (error) {
         setSaveError(error)
       } else {
-        const weeks = type === 'pro'
-          ? buildProPlan(subjects, hours, Math.min(weeksN, 20))
-          : buildFreePlan(subjects, hours, Math.min(weeksN, 20))
         setSaveSuccess(true)
         setSavedPlanType(type)
-        setSavedTotalWeeks(weeks.length)
+        setSavedTotalWeeks(weeksN)
         setShowCelebration(true)
       }
     }, 0)
@@ -303,7 +303,6 @@ export default function PlanUcenja() {
 
   const progressPct = ((currentStep - 1) / 3) * 100
   const stepLabels  = ['Predmeti', 'Tempo', 'Preview', 'Plan']
-  const tjednaLabel = tjednaDoMature === 1 ? 'tjedan' : tjednaDoMature < 5 ? 'tjedna' : 'tjedana'
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', backgroundImage: 'radial-gradient(rgba(75,123,255,.06) 1px,transparent 1px)', backgroundSize: '48px 48px', overflow: 'hidden', position: 'relative' }}>
@@ -351,11 +350,11 @@ export default function PlanUcenja() {
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, marginBottom: 22, flexWrap: 'wrap' }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 20, fontSize: 11, fontWeight: 600, letterSpacing: '.04em', background: 'rgba(233,180,70,.12)', color: 'var(--gold)', border: '1px solid rgba(233,180,70,.25)' }}>
               <span style={{ animation: 'pulse 2s ease-in-out infinite' }}>●</span>
-              Maturiraj.hr · Plan učenja 2026
+              Maturiraj.hr · Plan učenja {MATURA_DATE.getFullYear()}
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 10px', borderRadius: 99, background: 'rgba(62,207,110,.08)', border: '1px solid rgba(62,207,110,.2)' }}>
               <div style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--green)', animation: 'pulse 2s ease-in-out infinite' }} />
-              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--green)' }}>{tjednaDoMature} {tjednaLabel} do mature</span>
+              <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--green)' }}>{tjednaDoMature} {rijecTjedan(tjednaDoMature)} do mature</span>
             </div>
           </div>
 
@@ -372,7 +371,7 @@ export default function PlanUcenja() {
           <p style={{ fontSize: 16, color: 'var(--muted)', lineHeight: 1.8, maxWidth: 460, margin: '0 auto 18px' }}>
             {selPredmeti.length === 0
               ? 'Odaberi predmete, postavi tempo i generiraj raspored prilagođen tebi — u 4 koraka.'
-              : `${selPredmeti.length} predmet${selPredmeti.length === 1 ? '' : 'a'} · ${satiTjedno}h tjedno · ${tjednaDoMature} ${tjednaLabel}`}
+              : `${selPredmeti.length} predmet${selPredmeti.length === 1 ? '' : 'a'} · ${satiTjedno}h tjedno · ${tjednaPlana} ${rijecTjedan(tjednaPlana)}`}
           </p>
 
           {/* Trust strip — same as homepage */}
@@ -521,7 +520,7 @@ export default function PlanUcenja() {
                       }}>
                         {[
                           { label: 'Sati / tjedan', val: `${satiTjedno}h`, color: 'var(--blue)' },
-                          { label: 'Tjedana',        val: tjednaDoMature,   color: 'var(--violet)' },
+                          { label: 'Tjedana',        val: tjednaPlana,   color: 'var(--violet)' },
                           { label: 'Ukupno sati',   val: `${ukupnoSati}h`, color: '#a78bfa' },
                         ].map((stat, i) => (
                           <div key={i} style={{
@@ -893,7 +892,7 @@ export default function PlanUcenja() {
           planType={savedPlanType}
           selectedSubjects={selectedSubjects}
           satiTjedno={satiTjedno}
-          tjednaDoMature={tjednaDoMature}
+          tjednaDoMature={tjednaPlana}
           totalWeeks={savedTotalWeeks}
           onContinue={() => router.push('/plan-ucenja/dashboard')}
         />

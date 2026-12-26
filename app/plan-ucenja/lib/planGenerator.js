@@ -352,13 +352,21 @@ export const TJEDNI_SADRZAJ = {
 
 /* ─── Generatori plana ─────────────────────────── */
 
-export function buildFreePlan(selectedSubjects, satiTjedno, weeks) {
+// Predmeti kojima ispit još nije prošao u zadanom tjednu. `ispiti` je { [id]: tjedan }
+// (vidi rokovi.js); bez njega su svi predmeti u igri cijelo vrijeme.
+function preostali(predmeti, ispiti, tjedan) {
+  const rezultat = predmeti.filter((p) => !ispiti?.[p.id] || ispiti[p.id] >= tjedan)
+  return rezultat.length ? rezultat : predmeti
+}
+
+export function buildFreePlan(selectedSubjects, satiTjedno, weeks, ispiti = null) {
   if (!selectedSubjects.length) return []
 
   const baseHours = Math.max(1, Math.round(satiTjedno / Math.min(selectedSubjects.length, 3)))
 
   return Array.from({ length: weeks }, (_, index) => {
-    const predmet     = selectedSubjects[index % selectedSubjects.length]
+    const uIgri       = preostali(selectedSubjects, ispiti, index + 1)
+    const predmet     = uIgri[index % uIgri.length]
     const teme        = TJEDNI_SADRZAJ[predmet.id] || ['Osnove', 'Napredne teme', 'Ponavljanje i vježba']
     const tema        = teme[index % teme.length]
     const repeatWeek  = (index + 1) % 4 === 0
@@ -366,6 +374,7 @@ export function buildFreePlan(selectedSubjects, satiTjedno, weeks) {
 
     return {
       tjedan:  index + 1,
+      predmetId: repeatWeek ? 'Svi predmeti' : predmet.id,
       predmet: repeatWeek ? 'Svi predmeti' : predmet.name,
       sym:     repeatWeek ? '🔁' : predmet.sym,
       color:   repeatWeek ? '#e9b446' : predmet.color,
@@ -384,20 +393,10 @@ export function buildFreePlan(selectedSubjects, satiTjedno, weeks) {
   })
 }
 
-export function buildProPlan(selectedSubjects, satiTjedno, weeks) {
+export function buildProPlan(selectedSubjects, satiTjedno, weeks, ispiti = null) {
   if (!selectedSubjects.length) return []
 
-  const weighted  = [...selectedSubjects].sort((a, b) => (b.tezina || 1) - (a.tezina || 1))
-  const hardest   = weighted[0]
-  const second    = weighted[1] || weighted[0]
-  const easiest   = weighted[weighted.length - 1]
-
-  // Težinski queue — teži predmeti se pojavljuju više puta
-  const queue = []
-  weighted.forEach(s => {
-    const repeats = Math.max(1, Math.round((s.tezina || 1) * 2))
-    for (let i = 0; i < repeats; i++) queue.push(s)
-  })
+  const poTezini = [...selectedSubjects].sort((a, b) => (b.tezina || 1) - (a.tezina || 1))
 
   const baseHours = Math.max(1, Math.round(satiTjedno / Math.min(selectedSubjects.length, 3)))
 
@@ -405,6 +404,13 @@ export function buildProPlan(selectedSubjects, satiTjedno, weeks) {
     const week              = index + 1
     const isAdjustmentWeek  = week % 4 === 0
     const isExamWeek        = week % 6 === 0
+
+    const weighted  = preostali(poTezini, ispiti, week)
+    const hardest   = weighted[0]
+    const second    = weighted[1] || weighted[0]
+    const easiest   = weighted[weighted.length - 1]
+    // Težinski queue — teži predmeti se pojavljuju više puta
+    const queue = weighted.flatMap(s => Array(Math.max(1, Math.round((s.tezina || 1) * 2))).fill(s))
 
     const predmet = isExamWeek
       ? hardest
@@ -419,6 +425,7 @@ export function buildProPlan(selectedSubjects, satiTjedno, weeks) {
 
     return {
       tjedan:  week,
+      predmetId: predmet.id,
       predmet: isAdjustmentWeek ? `${predmet.name} + korekcija` : predmet.name,
       sym:     predmet.sym,
       color:   predmet.color,
