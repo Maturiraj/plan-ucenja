@@ -67,7 +67,7 @@ function heatColor(hours) {
 
 export default function DashboardPage() {
   const router   = useRouter()
-  const { user, isPro, loading: authLoading } = useAuth()
+  const { user, isPro, isPaid, loading: authLoading } = useAuth()
   const supabase = createClient()
 
   // PRO status iz useAuth hooka
@@ -548,9 +548,9 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Streak */}
-            <div style={{ ...card, padding: hasPro ? '16px 18px' : 0, position: 'relative', overflow: 'hidden' }}>
-              {hasPro ? (
+            {/* Streak: navika učenja, uz Standard. Statistika ispod ostaje PRO. */}
+            <div style={{ ...card, padding: isPaid ? '16px 18px' : 0, position: 'relative', overflow: 'hidden' }}>
+              {isPaid ? (
                 <>
                   <div style={{ position: 'absolute', top: -20, right: -20, width: 70, height: 70, borderRadius: '50%', background: 'rgba(251,191,36,.08)', filter: 'blur(20px)', pointerEvents: 'none' }} />
                   <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
@@ -558,7 +558,7 @@ export default function DashboardPage() {
                   <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600 }}>{stats?.streak === 0 ? 'Nema streaka' : 'dana za redom'}</div>
                 </>
               ) : (
-                <ProBlur onUpgrade={() => router.push('/pro')} label="Streak" compact>
+                <ProBlur onUpgrade={() => router.push('/pro?plan=starter&from=plan-ucenja')} label="Streak" plan="Standard" compact>
                   <div style={{ padding: '16px 18px' }}>
                     <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Streak 🔥</div>
                     <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: 'var(--gold)', lineHeight: 1, marginBottom: 3 }}>7</div>

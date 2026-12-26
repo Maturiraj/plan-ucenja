@@ -49,7 +49,7 @@ const getDiff = (t) => DIFFICULTY[t] || { label: 'Srednje', color: '#fbbf24' }
 // Spremanje traži Standard ili PRO (STUDY_PLAN_SAVE); izrada i pregled plana su besplatni.
 const TREBA_STANDARD = {
   tekst: 'Plan je složen, ali nije spremljen: za spremanje plana treba Standard plan.',
-  href: '/pro?plan=starter&from=plan-save',
+  href: '/pro?plan=starter&from=plan-ucenja',
   akcija: 'Pogledaj Standard plan',
 }
 

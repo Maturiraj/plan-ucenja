@@ -33,7 +33,7 @@ describe('spremanje plana', () => {
     await otvori()
     const poruka = screen.getByRole('alert')
     expect(poruka.textContent).not.toContain('/pro')
-    expect(screen.getByRole('link', { name: 'Pogledaj Standard plan' }).getAttribute('href')).toBe('/pro?plan=starter&from=plan-save')
+    expect(screen.getByRole('link', { name: 'Pogledaj Standard plan' }).getAttribute('href')).toBe('/pro?plan=starter&from=plan-ucenja')
     expect(stanje.savePlan).not.toHaveBeenCalled()
   })
 
