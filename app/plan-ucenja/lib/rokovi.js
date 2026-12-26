@@ -18,6 +18,15 @@ export function tjedniIspita(predmeti, sada = new Date()) {
   }))
 }
 
+/**
+ * Predmeti koje u ovom roku još treba učiti. Kad je ispit prošao, sljedeći datum
+ * je tek iduće godine, pa bi predmet razvukao plan na cijelu godinu.
+ */
+export function predstojeci(predmeti, sada = new Date()) {
+  const granica = prviIspit(predmeti, sada).getTime() + 120 * 24 * 60 * 60 * 1000
+  return predmeti.filter((p) => getNextMaturaDate(sada, [p.id]).getTime() <= granica)
+}
+
 /** Broj tjedana do zadnjeg ispita, da plan pokrije cijelo razdoblje. */
 export function trajanjePlana(predmeti, sada = new Date()) {
   return Math.max(1, ...Object.values(tjedniIspita(predmeti, sada)))
