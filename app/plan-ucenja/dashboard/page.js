@@ -775,10 +775,13 @@ export default function DashboardPage() {
                         ? `Pun test iz 2024. pod uvjetima. Za ${Math.max(0, nextMilestone.week_num - (stats?.completed || 0))} tj.`
                         : nextMilestone.topic}
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <div style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--green)' }} />
-                      <span style={{ fontSize: 11, color: 'var(--muted)' }}>Cilj: <span style={{ color: 'var(--green)', fontWeight: 700 }}>{stats?.projectedPct || 0}%+</span></span>
-                    </div>
+                    {/* Predviđanje je statistika, dostupna uz PRO kao i kartica gore. */}
+                    {hasPro && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <div style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--green)' }} />
+                        <span style={{ fontSize: 11, color: 'var(--muted)' }}>Cilj: <span style={{ color: 'var(--green)', fontWeight: 700 }}>{stats?.projectedPct || 0}%+</span></span>
+                      </div>
+                    )}
                   </div>
                 )}
 
