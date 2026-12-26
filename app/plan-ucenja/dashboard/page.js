@@ -10,6 +10,7 @@ import { isoDatum, prviIspit } from '../lib/rokovi'
 import { kalendarPlana } from '../lib/kalendar'
 import { useDijalog } from '../lib/useDijalog'
 import { getGreeting, daysUntil, progressColor, card } from '@/lib/dashboard/helpers'
+import { nizDana } from '@/lib/dashboard/niz'
 import ProBlur from '@/components/dashboard/ProBlur'
 
 /* ─── New layout helpers ───────────────────────────────────── */
@@ -76,7 +77,7 @@ export default function DashboardPage() {
   const [plan,        setPlan]        = useState(null)
   const [weeks,       setWeeks]       = useState([])
   const [progressLog, setProgressLog] = useState([])
-  const [daniIspita,  setDaniIspita]  = useState([])
+  const [predaniIspiti, setPredaniIspiti] = useState([])
   const [loading,     setLoading]     = useState(true)
   const [activeTab,   setActiveTab]   = useState('tjedni')  // 'tjedni' | 'predmeti' | 'heatmapa'
   const [selectedDay,  setSelectedDay]  = useState(null)
@@ -135,13 +136,13 @@ export default function DashboardPage() {
         .gte('logged_date', isoDatum(from))
       setProgressLog(logData || [])
 
-      // Dani s riješenim ispitom: ulaze u niz dana učenja.
+      // Predani ispiti: njihovi dani ulaze u niz dana učenja.
       const { data: simData } = await supabase
         .from('sim_progress')
         .select('created_at')
         .eq('user_id', user.id)
         .gte('created_at', from.toISOString())
-      setDaniIspita((simData || []).map(s => isoDatum(new Date(s.created_at))))
+      setPredaniIspiti(simData || [])
 
       setLoading(false)
     }
@@ -301,19 +302,10 @@ export default function DashboardPage() {
     const projectedTotal = completed + ratePerDay * daysLeft
     const projectedPct   = Math.min(100, Math.round((projectedTotal / total) * 100))
 
-    // Streak: dani za redom s unosom u planu ili s riješenim ispitom
-    const logDates = new Set([...progressLog.map(l => l.logged_date), ...daniIspita])
-    let streak = 0
-    const d = new Date()
-    // Niz traje do kraja dana: dok danas još nema učenja, broji se do jučer.
-    if (!logDates.has(isoDatum(d))) d.setDate(d.getDate() - 1)
-    while (logDates.has(isoDatum(d))) {
-      streak++
-      d.setDate(d.getDate() - 1)
-    }
+    const streak = nizDana({ zapisi: progressLog, ispiti: predaniIspiti })
 
     return { total, completed, pct, bySubject, projectedPct, streak, daysLeft }
-  }, [weeks, progressLog, daniIspita, plan])
+  }, [weeks, progressLog, predaniIspiti, plan])
 
   /* ─── New user detection ───────────────────────── */
   // Novi korisnik = nema dnevnih logova I nema označenih tjedana
