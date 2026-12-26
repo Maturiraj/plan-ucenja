@@ -8,7 +8,7 @@ import PlanDashboard from '@/app/plan-ucenja/dashboard/page.js?lang.jsx'
 const baza = vi.hoisted(() => ({ tablice: {}, pozivi: [], greska: null }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/hooks/useAuth', () => {
-  const auth = { user: { id: 'u' }, isPro: false, isPaid: true, loading: false }
+  const auth = { user: { id: 'u' }, isPro: false, isPaid: false, loading: false }
   return { useAuth: () => auth }
 })
 vi.mock('@/app/plan-ucenja/dashboard/components/DailyLogWidget', () => ({ default: () => null }))
@@ -92,7 +92,7 @@ describe('odznačavanje tjedna', () => {
     expect(screen.getByText('Promjena nije spremljena. Pokušaj ponovno.')).toBeTruthy()
   })
 
-  it('Standard vidi streak, a predviđanje ostaje PRO', async () => {
+  it('i besplatni korisnik vidi streak, a predviđanje ostaje PRO', async () => {
     await act(async () => { render(<PlanDashboard />) })
     expect(screen.getByText('dana za redom').previousSibling.textContent).toBe('1')
     expect(screen.queryByText('Povećaj tempo', { exact: false })).toBeNull()
