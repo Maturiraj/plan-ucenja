@@ -86,3 +86,23 @@ export function tjedniPredmeta(weeks, predmeti) {
 export const PREDMETI_PLAN = KATALOG.flatMap(({ id }) => (
   SIFRA_S_RAZINOM[id] ? ['A', 'B'].map((razina) => planPredmet({ id, razina })) : [planPredmet({ id })]
 ))
+
+/** Razdvaja teme istog tjedna i teme dodatnog predmeta u plan_weeks.topic. */
+export const RAZMAK = ' · '
+export const RAZMAK_DODATNOG = ' / '
+
+/**
+ * Teme koje je učenik stvarno odradio, po predmetu. Ponavljanja, analize i
+ * simulacije ne broje se kao naučena tema, a ista tema drugog predmeta ostaje.
+ * @returns {{predmet: string, tema: string}[]}
+ */
+export function odradeneTeme(weeks) {
+  return (weeks ?? []).flatMap(({ subject_id, topic }) => {
+    const glavni = IZ_SIFRE[subject_id]?.id ?? subject_id
+    return String(topic ?? '').split(RAZMAK).flatMap((dio) => {
+      const dodatni = dio.startsWith('Uz to ') && KATALOG.find((p) => dio.startsWith(`Uz to ${p.name}`))
+      if (dodatni) return dio.slice(dio.indexOf(': ') + 2).split(RAZMAK_DODATNOG).map((tema) => ({ predmet: dodatni.id, tema }))
+      return [{ predmet: glavni, tema: dio.replace(/ — prioritetni fokus$/, '') }]
+    })
+  })
+}

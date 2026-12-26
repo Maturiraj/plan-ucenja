@@ -1,7 +1,7 @@
 // Učenikov izbor predmeta: isti zapis čitaju plan, /dashboard i checklist.
 // Prijavljeni ga imaju u checklist_config, a neprijavljeni u ovom pregledniku.
 import { createClient } from '@/lib/supabase/client'
-import { izborIzPlana, izZapisa, jeIzabrano, uZapis } from './predmeti'
+import { izborIzPlana, izZapisa, odradeneTeme, jeIzabrano, uZapis } from './predmeti'
 
 const LS_IZBOR = 'maturiraj_subjects_v1'
 
@@ -9,7 +9,7 @@ function lokalniIzbor() {
   try { return izZapisa(JSON.parse(localStorage.getItem(LS_IZBOR))) } catch { return [] }
 }
 
-/** @returns {Promise<{izbor: {id: string, razina: string|null}[], plan: object|null, odradeno: string[]}>} */
+/** @returns {Promise<{izbor: {id: string, razina: string|null}[], plan: object|null, odradeno: {predmet: string, tema: string}[]}>} */
 export async function ucitajIzbor(userId) {
   let plan = null
   let odradeno = []
@@ -23,8 +23,8 @@ export async function ucitajIzbor(userId) {
       ])
       plan = planRes.data ?? null
       if (plan) {
-        const { data } = await db.from('plan_weeks').select('topic').eq('plan_id', plan.id).eq('completed', true)
-        odradeno = (data ?? []).map((w) => w.topic ?? '')
+        const { data } = await db.from('plan_weeks').select('subject_id, topic').eq('plan_id', plan.id).eq('completed', true)
+        odradeno = odradeneTeme(data)
       }
       const izPlana = izborIzPlana(plan?.subjects)
       if (izPlana.length) return { izbor: izPlana, plan, odradeno }

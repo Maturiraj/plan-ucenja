@@ -18,6 +18,7 @@ vi.mock('@/lib/supabase/client', () => ({
           if (t === 'plan_weeks' && baza.jedinstveno && redci.some(r => baza[t].some(x => x.week_num === r.week_num))) {
             return { data: null, error: Object.assign(new Error('duplikat'), { code: '23505' }) }
           }
+          if (redci.some(r => r.id && baza[t].some(x => x.id === r.id))) return { data: null, error: Object.assign(new Error('duplikat ključa'), { code: '23505' }) }
           const novi = [tijelo].flat().map((r, i) => ({ id: `${t}-${baza[t].length + i}-${Math.random()}`, ...r }))
           baza[t].push(...novi)
           return { data: novi, error: null }
@@ -25,7 +26,7 @@ vi.mock('@/lib/supabase/client', () => ({
         const pogodci = baza[t].filter(odgovara)
         if (radnja === 'delete') baza[t] = baza[t].filter(r => !odgovara(r))
         if (radnja === 'update') pogodci.forEach(r => Object.assign(r, tijelo))
-        return { data: pogodci, error: null }
+        return { data: structuredClone(pogodci), error: null }
       }
       const jedan = async () => { const { data, error } = izvrsi(); return { data: data?.[0] ?? null, error } }
       const q = {
@@ -58,6 +59,8 @@ beforeEach(() => {
     { id: 'w2', plan_id: 'p', week_num: 2, subject_id: 'fiz', topic: 'Fizika', completed: true, hours: 5 },
     { id: 'w3', plan_id: 'p', week_num: 3, subject_id: 'kem', topic: 'Staro', completed: false, hours: 5 },
   ]
+  // Kao select('*'): svaki redak nosi sve stupce.
+  baza.plan_weeks = baza.plan_weeks.map(w => ({ subject_name: w.subject_id, note: 'n', is_remedial: false, ...w }))
   baza.progress_log = [{ id: 'l1', week_id: 'w1' }, { id: 'l2', week_id: 'w2' }]
 })
 afterEach(() => vi.useRealTimers())
@@ -77,37 +80,89 @@ it('promjena predmeta mijenja isti plan i čuva odrađene tjedne i napredak', as
   expect(novi.filter(w => !w.topic.startsWith('Obnova')).some(w => w.topic.includes(kemTema))).toBe(false)
 })
 
-const stanje = () => JSON.stringify([baza.plan_weeks.toSorted((a, b) => a.id.localeCompare(b.id)), baza.study_plans, baza.progress_log])
-const jednom = (tablica, radnja, koji = 1) => { let n = 0; return (t, r) => t === tablica && r === radnja && ++n === koji }
+const stanje = () => structuredClone([baza.plan_weeks.toSorted((a, b) => a.id.localeCompare(b.id)), baza.study_plans, baza.progress_log])
+const jednom = (tablica, radnja) => { let n = 0; return (t, r) => t === tablica && r === radnja && ++n === 1 }
 
 it.each([
-  ['upis novih tjedana', () => jednom('plan_weeks', 'insert'), false],
-  ['izmjena plana', () => jednom('study_plans', 'update'), false],
-  ['uz jedinstveni indeks: brisanje starih', () => jednom('plan_weeks', 'delete'), true],
-  ['uz jedinstveni indeks: ponovni upis', () => jednom('plan_weeks', 'insert', 2), true],
-  ['uz jedinstveni indeks: izmjena plana', () => jednom('study_plans', 'update'), true],
-])('pad koraka „%s“ vraća raspored i napredak točno kakvi su bili', async (_, pad, jedinstveno) => {
-  baza.jedinstveno = jedinstveno
-  const prije = stanje()
-  baza.pad = pad()
-  const { planId, error } = await spremi([p('mat', 'A')])
-  expect({ planId, error }).toEqual({ planId: null, error: 'pad' })
-  expect(stanje()).toBe(prije)
+  ['upis novih tjedana', () => jednom('plan_weeks', 'insert')],
+  ['izmjena postojećeg tjedna', () => jednom('plan_weeks', 'update')],
+  ['izmjena plana', () => jednom('study_plans', 'update')],
+])('pad koraka „%s“ vraća raspored i napredak točno kakvi su bili', async (_, pad) => {
+  for (const jedinstveno of [false, true]) {
+    baza.jedinstveno = jedinstveno
+    const prije = stanje()
+    baza.pad = pad()
+    expect(await spremi([p('mat', 'A')])).toEqual({ planId: null, error: 'pad' })
+    expect(stanje()).toEqual(prije)
+  }
 })
 
-it('prekid veze nakon upisa ne briše ništa staro', async () => {
-  let upisano = false
-  baza.pad = (t, r) => { if (upisano) return true; if (t === 'plan_weeks' && r === 'insert') upisano = true; return false }
+const redovni = () => baza.plan_weeks.map(w => w.week_num).sort((a, b) => a - b)
+
+it('prekid veze u bilo kojem trenutku ostavlja sve tjedne i odrađeno', async () => {
+  const pocetno = structuredClone([baza.plan_weeks, baza.study_plans])
+  for (let k = 1; k <= 30; k++) {
+    ;[baza.plan_weeks, baza.study_plans] = structuredClone(pocetno)
+    baza.jedinstveno = k % 2 === 0
+    let n = 0
+    baza.pad = () => ++n >= k
+    await spremi([p('mat', 'A')])
+    baza.pad = null
+    expect(baza.plan_weeks.filter(w => w.completed)).toEqual(pocetno[0].filter(w => w.completed))
+    expect(baza.plan_weeks.some(w => w.id === 'w3')).toBe(true)
+    expect((await spremi([p('mat', 'A')])).error).toBeNull()
+    expect(new Set(redovni()).size).toBe(redovni().length)
+  }
+})
+
+it('tjedan označen u drugoj kartici usred izmjene ostaje kakav je', async () => {
+  baza.pad = (t, r) => {
+    if (t === 'plan_weeks' && r === 'insert') baza.plan_weeks.find(w => w.id === 'w3').completed = true
+    return false
+  }
+  expect((await spremi([p('mat', 'A')])).error).toBeNull()
+  expect(baza.plan_weeks.find(w => w.id === 'w3')).toMatchObject({ completed: true, topic: 'Staro', subject_id: 'kem' })
+})
+
+it('višak označen kao odrađen usred izmjene se ne briše', async () => {
+  baza.plan_weeks.push({ ...baza.plan_weeks[2], id: 'w60', week_num: 60 })
+  baza.pad = (t, r) => {
+    if (t === 'plan_weeks' && r === 'insert') baza.plan_weeks.find(w => w.id === 'w60').completed = true
+    return false
+  }
   await spremi([p('mat', 'A')])
-  expect(['w1', 'w2', 'w3'].every(id => baza.plan_weeks.some(w => w.id === id))).toBe(true)
-  expect(baza.progress_log).toHaveLength(2)
+  expect(baza.plan_weeks.find(w => w.id === 'w60')).toMatchObject({ completed: true, topic: 'Staro' })
+})
+
+it('unaprijed odrađen tjedan ne ostavlja rupu', async () => {
+  baza.plan_weeks.push({ id: 'w12', plan_id: 'p', week_num: 12, subject_id: 'kem', topic: 'Unaprijed', completed: true, hours: 5 })
+  await spremi([p('kem'), p('mat', 'A')])
+  const brojevi = redovni()
+  expect(brojevi).toEqual(brojevi.map((_, i) => i + 1))
+  expect(baza.plan_weeks.filter(w => w.week_num === 12).map(w => w.id)).toEqual(['w12'])
+})
+
+it('izmjena u lipnju nakon odrađenog tekućeg tjedna ne slaže plan za iduću godinu', async () => {
+  vi.setSystemTime(new Date(2027, 5, 14, 12))
+  baza.plan_weeks.push({ id: 'w24', plan_id: 'p', week_num: 24, subject_id: 'hrv', topic: 'X', completed: true, hours: 5 })
+  expect((await spremi([p('hrv'), p('mat', 'A'), p('eng', 'B'), p('fiz')])).error).toBeNull()
+  const novi = baza.plan_weeks.filter(w => !w.completed)
+  expect(novi.length).toBeGreaterThan(0)
+  expect(novi.length).toBeLessThan(4)
+  expect(novi.some(w => ['hrv', 'fiz'].includes(w.subject_id))).toBe(false)
+})
+
+it('višak iz ranije prekinute izmjene nestaje sljedećom izmjenom', async () => {
+  baza.plan_weeks.push({ id: 'w3b', plan_id: 'p', week_num: 3, subject_id: 'kem', topic: 'Višak', completed: false, hours: 5 })
+  await spremi([p('kem')])
+  expect(redovni().filter(n => n === 3)).toHaveLength(1)
 })
 
 it('radi i kad baza ne dopušta dva retka s istim tjednom', async () => {
   baza.jedinstveno = true
   expect((await spremi([p('kem'), p('mat', 'B')])).error).toBeNull()
   expect(baza.plan_weeks.filter(w => w.completed).map(w => w.id)).toEqual(['w1', 'w2'])
-  expect(baza.plan_weeks.some(w => w.id === 'w3')).toBe(false)
+  expect(baza.plan_weeks.find(w => w.id === 'w3').topic).not.toBe('Staro')
 })
 
 it('predmet s prošlim ispitom ne razvlači plan na iduću godinu', async () => {

@@ -165,14 +165,17 @@ export default function DashboardPage() {
         : w
     ))
 
-    const { error: weekError } = await supabase
+    let upit = supabase
       .from('plan_weeks')
       .update({ completed: newCompleted, completed_at: newCompleted ? now : null })
       .eq('id', week.id)
+    if (week.topic) upit = upit.eq('topic', week.topic)
+    const { data: promijenjeno, error: weekError } = await upit.select('id')
 
-    if (weekError) {
+    // Bez pogođenog retka plan je u međuvremenu izmijenjen, npr. u drugoj kartici.
+    if (weekError || !promijenjeno?.length) {
       setWeeks(prev => prev.map(w => (w.id === week.id ? week : w)))
-      addToast('Promjena nije spremljena. Pokušaj ponovno.', 'warning')
+      addToast(weekError ? 'Promjena nije spremljena. Pokušaj ponovno.' : 'Plan je u međuvremenu promijenjen. Osvježi stranicu pa označi tjedan.', 'warning')
       setTogglingId(null)
       return
     }

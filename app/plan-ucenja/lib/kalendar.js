@@ -27,9 +27,3 @@ export function kalendarPlana(plan, weeks, sada = new Date(), redova = 4) {
     }
   })
 }
-
-/** Lokalna ponoć prvog dana zadanog tjedna plana. */
-export function pocetakTjedna(pocetak, broj) {
-  const [godina, mjesec, dan] = dodaj(isoDatum(new Date(pocetak)), (broj - 1) * 7).split('-').map(Number)
-  return new Date(godina, mjesec - 1, dan)
-}

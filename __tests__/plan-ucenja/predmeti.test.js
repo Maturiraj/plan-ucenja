@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DISCERE_SUBJECTS } from '@/lib/discere/subject-registry'
-import { bezRazine, izborIzPlana, izZapisa, jeIzabrano, KATALOG, planPredmet, tjedniPredmeta, uZapis } from '@/app/plan-ucenja/lib/predmeti'
+import { odradeneTeme, bezRazine, izborIzPlana, izZapisa, jeIzabrano, KATALOG, planPredmet, tjedniPredmeta, uZapis } from '@/app/plan-ucenja/lib/predmeti'
 import { buildFreePlan, buildProPlan, izvedivost, temePredmeta, TJEDNI_SADRZAJ } from '@/app/plan-ucenja/lib/planGenerator'
 import { SATI_PO_TEMI, temaTjedno } from '@/app/plan-ucenja/lib/raspored'
 
@@ -83,7 +83,7 @@ describe('raspodjela unutar zadanih sati', () => {
 
   it('odrađene teme se ne zadaju ponovno', () => {
     const [prva, druga] = temePredmeta(p('kem'))
-    const plan = buildFreePlan([p('kem')], 5, 8, { kem: 20 }, [prva])
+    const plan = buildFreePlan([p('kem')], 5, 8, { kem: 20 }, [{ predmet: 'kem', tema: prva }])
     expect(nove(plan)[0].tema).toBe(druga)
     expect(nove(plan).some(t => t.tema.includes(prva))).toBe(false)
   })
@@ -93,5 +93,19 @@ describe('raspodjela unutar zadanih sati', () => {
     expect(uz(4).rasporedeno).toBeLessThanOrEqual(uz(3).rasporedeno)
     expect(uz(3).rasporedeno).toBeLessThan(uz(2).rasporedeno)
     expect(uz(undefined)).toEqual(uz(SATI_PO_TEMI))
+  })
+
+  it('ista tema drugog predmeta i analiza slabih točaka ne računaju se kao odrađene', () => {
+    const [prva, druga] = temePredmeta(p('kem'))
+    const [fizika] = temePredmeta(p('fiz'))
+    expect(odradeneTeme([
+      { subject_id: 'kem', topic: `${prva} · Uz to Fizika: ${fizika}` },
+      { subject_id: 'kem', topic: `Analiza slabih točaka: ${druga}` },
+      { subject_id: 'matb', topic: 'Skupovi — prioritetni fokus' }, { subject_id: 'kem', topic: null },
+    ])).toEqual(expect.arrayContaining([{ predmet: 'kem', tema: prva }, { predmet: 'fiz', tema: fizika }, { predmet: 'mat', tema: 'Skupovi' }]))
+    const zajednicka = temePredmeta(p('fiz')).at(-1)
+    const plan = buildFreePlan([p('fiz')], 20, 8, { fiz: 20 }, [{ predmet: 'kem', tema: zajednicka }, ...odradeneTeme([{ subject_id: 'kem', topic: `Analiza slabih točaka: ${druga}` }])])
+    expect(plan.some(t => t.tema.includes(zajednicka))).toBe(true)
+    expect(buildFreePlan([p('kem')], 20, 8, { kem: 20 }, odradeneTeme([{ subject_id: 'kem', topic: `Analiza slabih točaka: ${druga}` }]))[0].tema).toContain(druga)
   })
 })

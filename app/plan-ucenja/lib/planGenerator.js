@@ -1,5 +1,6 @@
 // app/plan-ucenja/lib/planGenerator.js
 // Gradivo po predmetu i izrada tjednog plana
+import { RAZMAK, RAZMAK_DODATNOG } from './predmeti'
 import { rasporedi } from './raspored'
 
 /* ─── Tjedni sadržaj — izveden iz SKRIPTE ─────── */
@@ -314,8 +315,6 @@ export const TJEDNI_SADRZAJ = {
 
 /* ─── Generatori plana ─────────────────────────── */
 
-const RAZMAK = ' · '
-
 /** Teme predmeta; razine bez vlastitog popisa dijele popis predmeta. */
 export function temePredmeta(predmet) {
   return TJEDNI_SADRZAJ[predmet.id] || TJEDNI_SADRZAJ[predmet.predmet] || ['Osnove', 'Napredne teme', 'Ponavljanje i vježba']
@@ -329,7 +328,7 @@ function pripremi(predmeti, tjedana, ispiti, odradeno) {
   return predmeti.map((p) => ({
     ...p,
     tezina: p.tezina || 1,
-    teme: temePredmeta(p).filter((tema) => !odradeno.some((o) => o.includes(tema))),
+    teme: temePredmeta(p).filter((tema) => !odradeno.some((o) => o.predmet === (p.predmet ?? p.id) && o.tema === tema)),
     kraj: ispiti?.[p.id] ?? tjedana + 1,
   }))
 }
@@ -350,7 +349,7 @@ function obnova(predmeti, tjedan, poTjednu) {
 
 function opisTjedna(dijelovi) {
   const [glavni, ...ostali] = dijelovi
-  return [...glavni.teme, ...ostali.map((d) => `Uz to ${d.predmet.name}: ${d.teme.join(', ')}`)].join(RAZMAK)
+  return [...glavni.teme, ...ostali.map((d) => `Uz to ${d.predmet.name}: ${d.teme.join(RAZMAK_DODATNOG)}`)].join(RAZMAK)
 }
 
 /**
