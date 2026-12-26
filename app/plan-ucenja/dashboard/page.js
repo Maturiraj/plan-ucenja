@@ -574,7 +574,7 @@ export default function DashboardPage() {
                 <ProBlur onUpgrade={() => router.push('/pro')} label="Predviđanje" compact>
                   <div style={{ padding: '16px 18px' }}>
                     <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.1em', textTransform: 'uppercase', color: 'var(--muted)', marginBottom: 6 }}>Predviđanje</div>
-                    <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: 'var(--green)', lineHeight: 1, marginBottom: 3 }}>84%</div>
+                    <div style={{ fontFamily: 'var(--fh)', fontSize: 34, fontWeight: 900, color: 'var(--muted)', lineHeight: 1, marginBottom: 3 }}>—</div>
                     <div style={{ fontSize: 12, color: 'var(--muted)' }}>završeno do mature</div>
                   </div>
                 </ProBlur>
@@ -807,10 +807,10 @@ export default function DashboardPage() {
                   ) : (
                     <ProBlur onUpgrade={() => router.push('/pro')}>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                        {[{ name: 'Integrali', pct: 42 }, { name: 'Vjerojatnost', pct: 51 }, { name: 'Kompleksni', pct: 58 }].map(s => (
-                          <div key={s.name}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 12 }}><span>{s.name}</span><span style={{ color: '#f87171' }}>{s.pct}%</span></div>
-                            <div style={{ height: 3, borderRadius: 99, background: 'rgba(255,255,255,.06)', overflow: 'hidden' }}><div style={{ height: '100%', width: `${s.pct}%`, background: '#f87171', borderRadius: 99 }} /></div>
+                        {[1, 2, 3].map(i => (
+                          <div key={i}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4, fontSize: 12 }}><div style={{ height: 12, width: 90, borderRadius: 6, background: 'rgba(255,255,255,.06)' }} /><span style={{ color: 'var(--muted)' }}>—</span></div>
+                            <div style={{ height: 3, borderRadius: 99, background: 'rgba(255,255,255,.06)' }} />
                           </div>
                         ))}
                       </div>
@@ -929,15 +929,13 @@ export default function DashboardPage() {
                       <div style={{ fontFamily: 'var(--fh)', fontSize: 20, fontWeight: 900 }}>Napredak po predmetima</div>
                     </div>
                     <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-                      {[70,45,88,30].map((pct,i) => (
+                      {[1,2,3,4].map(i => (
                         <div key={i}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
                             <div style={{ height: 14, width: 120, borderRadius: 6, background: 'rgba(255,255,255,.06)' }} />
-                            <div style={{ fontSize: 18, fontWeight: 900, color: progressColor(pct) }}>{pct}%</div>
+                            <div style={{ fontSize: 18, fontWeight: 900, color: 'var(--muted)' }}>—</div>
                           </div>
-                          <div style={{ height: 8, borderRadius: 99, background: 'rgba(255,255,255,.05)', overflow: 'hidden' }}>
-                            <div style={{ height: '100%', width: `${pct}%`, borderRadius: 99, background: 'linear-gradient(90deg,var(--blue),var(--violet))' }} />
-                          </div>
+                          <div style={{ height: 8, borderRadius: 99, background: 'rgba(255,255,255,.05)' }} />
                         </div>
                       ))}
                     </div>
@@ -1017,7 +1015,7 @@ export default function DashboardPage() {
                         {Array.from({ length: 8 }).map((_, wi) => (
                           <div key={wi} style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 4 }}>
                             {Array.from({ length: 7 }).map((_, di) => (
-                              <div key={di} style={{ height: 14, borderRadius: 3, background: Math.random() > 0.6 ? `rgba(75,123,255,${(Math.random()*0.8+0.2).toFixed(2)})` : 'rgba(255,255,255,.04)' }} />
+                              <div key={di} style={{ height: 14, borderRadius: 3, background: 'rgba(255,255,255,.04)' }} />
                             ))}
                           </div>
                         ))}
